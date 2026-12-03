@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Contenus | Thab's Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#f7f3ec;--white:#fffdf9;--ink:#292824;--muted:#77746d;--sage-light:#e7eadf;--rose-light:#eee1dc;--sage-dark:#76806d;--line:rgba(41,40,36,.10);--danger:#9a4b4b;--warn:#9a4b1f}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:"DM Sans",sans-serif}
+.app{min-height:100vh;display:grid;grid-template-columns:245px 1fr}.sidebar{height:100vh;position:sticky;top:0;padding:34px 24px 26px;background:var(--ink);color:white;display:flex;flex-direction:column}
+.brand{padding:0 12px 38px;font-size:14px;font-weight:600;letter-spacing:.17em}.nav{display:flex;flex-direction:column;gap:6px}
+.nav-item{padding:13px 14px;border-radius:12px;color:#ffffff9e;text-decoration:none}.nav-item.active,.nav-item:hover{background:#ffffff17;color:white}
+.bottom{margin-top:auto}.logout{width:100%;padding:12px 14px;border:1px solid #ffffff24;border-radius:12px;background:transparent;color:#ffffffb8;text-align:left;font:inherit;cursor:pointer}
+.content{padding:44px clamp(20px,4vw,65px) 90px;max-width:1100px}
+.eyebrow{color:var(--sage-dark);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:7px 0 0;font:500 clamp(34px,4vw,50px)/1 "Playfair Display",serif}.sub{margin-top:10px;color:var(--muted);font-size:13px;line-height:1.5}
+input,select,textarea,button{font:inherit;color:var(--ink)}
+input,select,textarea{border:1px solid var(--line);border-radius:12px;background:white;padding:9px 12px;max-width:100%}
+textarea{width:100%;min-height:96px;resize:vertical;line-height:1.5}
+.panel{border:1px solid var(--line);background:var(--white);border-radius:18px;margin:20px 0;overflow:hidden}
+.ph{padding:18px 22px;border-bottom:1px solid var(--line);font:500 21px "Playfair Display",serif;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ph small{font:400 12px "DM Sans",sans-serif;color:var(--muted)}
+.pb{padding:18px 22px}.muted{color:var(--muted);font-size:12px;line-height:1.5}
+.btn{border:0;border-radius:100px;background:var(--sage-dark);color:white;padding:10px 16px;font:600 13px "DM Sans",sans-serif;cursor:pointer}
+.btn.light{background:white;color:var(--ink);border:1px solid var(--line)}.btn.small{padding:7px 12px;font-size:12px}
+.btn.del{background:transparent;color:var(--danger);border:1px solid rgba(154,75,75,.35)}
+.alerts{display:flex;flex-direction:column;gap:8px;margin:22px 0 0}
+.alert{border-radius:14px;padding:12px 16px;font-size:13px;background:var(--sage-light)}.alert.warn{background:#f3e3d6;color:var(--warn)}
+.weeknav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.progress{height:8px;border-radius:8px;background:var(--sage-light);overflow:hidden;margin:6px 0 0;min-width:140px}.progress i{display:block;height:100%;background:var(--sage-dark)}
+.day{padding:16px 22px;border-bottom:1px solid var(--line)}.day:last-child{border:0}
+.dayname{font-weight:600;font-size:13px;margin-bottom:10px;text-transform:capitalize;display:flex;gap:8px;align-items:center}
+.dayname.today{color:var(--sage-dark)}.dayname .tag{text-transform:none;font-weight:500;font-size:11px;background:var(--sage-light);border-radius:99px;padding:2px 9px;color:var(--ink)}
+.slot{border:1.5px dashed rgba(41,40,36,.22);border-radius:14px;padding:12px 14px;font-size:13px;color:var(--muted)}
+.slot .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px}.slot input[type=text]{flex:1;min-width:160px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:white;margin-bottom:10px}
+.card .top{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.card .top input{font-weight:600}
+.card .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card label{display:block;font-size:11px;color:var(--muted);font-weight:600;margin:10px 0 4px}
+.card .grid2 label{margin-top:0}.card .grid2 input{width:100%}
+.plats{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px}.plats label{display:flex;gap:6px;align-items:center;margin:0;font-weight:500;color:var(--ink)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.st-idee{background:#fff}.st-poste{background:#f1f5ea}.late{border-color:#d9a577}
+.badge{font-size:11px;border-radius:99px;padding:3px 10px;background:var(--rose-light)}
+.quick{display:grid;grid-template-columns:1.6fr 1fr 1.2fr auto;gap:8px}
+.slots-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.slots-grid div{font-size:11px;color:var(--muted);font-weight:600}.slots-grid select{width:100%;margin-top:4px;padding:8px 6px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:white;padding:11px 18px;border-radius:999px;font-size:13px;z-index:60}
+.loading{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:var(--cream);color:var(--muted)}
+.hidden{display:none!important}
+@media(max-width:900px){.quick{grid-template-columns:1fr 1fr}.quick button{grid-column:1/-1}.slots-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:760px){.app{display:block}.sidebar{display:none}.content{padding:30px 16px 110px}.card .top{grid-template-columns:1fr}.card .grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="loading" class="loading">Vérification de ton espace…</div>
+<div class="app">
+<aside class="sidebar">
+<div class="brand">THAB'S LAB</div>
+<nav class="nav">
+<a class="nav-item" href="./dashboard.html">Vue d'ensemble</a>
+<a class="nav-item" href="./agenda.html">Agenda</a>
+<a class="nav-item" href="./clientes.html">Clientes</a>
+<a class="nav-item" href="./prestations.html">Prestations</a>
+<a class="nav-item" href="./stock.html">Stock &amp; matériel</a>
+<a class="nav-item" href="./horaires.html">Horaires</a>
+<a class="nav-item" href="./finances.html">Finances</a>
+<a class="nav-item" href="./trimestre.html">Mon trimestre</a>
+<a class="nav-item active" href="./contenus.html">Contenus</a>
+</nav>
+<div class="bottom"><button id="logout" class="logout" type="button">Se déconnecter</button></div>
+</aside>
+
+<main class="content">
+<div class="eyebrow">Réseaux</div><h1>Contenus</h1>
+<div class="sub">Une idée, un créneau, une publication. L'objectif : 3 par semaine, dont un seul à monter.</div>
+
+<div id="alerts" class="alerts"></div>
+
+<section class="panel">
+  <div class="ph"><span>Ma semaine</span>
+    <div class="weeknav"><button class="btn light small" id="prev" type="button">‹</button><strong id="weekLabel" style="font-size:13px"></strong><button class="btn light small" id="next" type="button">›</button><button class="btn light small" id="thisWeek" type="button">Aujourd'hui</button></div>
+  </div>
+  <div class="pb" style="border-bottom:1px solid var(--line)"><div id="weekCount" style="font-size:13px"></div><div class="progress"><i id="weekBar" style="width:0"></i></div></div>
+  <div id="week"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><span>Banque d'idées</span><small id="ideaCount"></small></div>
+  <div class="pb">
+    <form id="quick" class="quick" autocomplete="off">
+      <input id="qTitle" type="text" placeholder="Une idée, même vague…" required>
+      <select id="qFormat"></select>
+      <input id="qLink" type="text" placeholder="Lien vidéo / photo (facultatif)">
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+  </div>
+  <div id="ideas" class="pb" style="padding-top:0"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><span>Plus tard</span><small>posts déjà publiés</small></div>
+  <div id="done" class="pb"></div>
+</section>
+
+<section class="panel">
+  <div class="ph"><span>Réglages</span></div>
+  <div class="pb">
+    <div style="font-weight:600;font-size:13px;margin-bottom:8px">Créneaux fixes de la semaine</div>
+    <div id="slotsGrid" class="slots-grid"></div>
+    <div class="muted" style="margin-top:8px">Un jour avec un format = un créneau à remplir. Laisse « — » pour ne rien prévoir ce jour-là.</div>
+    <div style="font-weight:600;font-size:13px;margin:22px 0 8px">Dossier des rushes (lien kDrive ou autre)</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="drive" type="text" placeholder="https://…" style="flex:1;min-width:200px"><a id="driveOpen" class="btn light small hidden" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Ouvrir</a></div>
+    <div style="font-weight:600;font-size:13px;margin:22px 0 8px">Légendes modèles</div>
+    <div class="muted" style="margin-bottom:8px">Écris-les à ta façon. <code>{titre}</code> sera remplacé par le titre du contenu.</div>
+    <div id="tpls"></div>
+  </div>
+</section>
+</main>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://zlmwytycgopowalfrjwf.supabase.co",
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_oN_GBtiyokchMsnKNLu-1A_Cz_dtDrG",
+db=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=s=>document.querySelector(s);
+const TZ="Europe/Brussels";
+const FORMATS={reel:"Reel",carousel:"Carrousel / photo",studio:"Vie du studio",story:"Story",autre:"Autre"};
+const STATUS={idee:"Idée",tourne:"Tourné",monte:"Monté",programme:"Programmé",poste:"Posté"};
+const PLATS={instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok"};
+const DEFAULT_TPL={
+  reel:"✨ {titre}\n\nUn moment pour soi, au studio.\n📍 Huy · sur rendez-vous, réservation via le lien en bio\n\n#nailsbelgium #ongleshuy #prothesisteongulaire #nailart #gelnails",
+  carousel:"🤍 {titre}\n\nSwipe pour voir les détails →\nRéservation via le lien en bio.\n\n#nailsbelgium #ongleshuy #nailart #gelnails",
+  studio:"🌿 {titre}\n\nAu studio, on prend le temps.\n\n#studiodongles #ongleshuy #nailsbelgium",
+  story:"{titre}\nIl me reste quelques créneaux cette semaine 🤍 Réservation via le lien en bio.",
+  autre:"{titre}"
+};
+let items=[],slots={},settings={},weekStart=null,okTables=true;
+
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hidden"),2400)}
+
+/* ---------- dates (clés AAAA-MM-JJ, heure de Bruxelles) ---------- */
+const keyFmt=new Intl.DateTimeFormat("en-CA",{timeZone:TZ});
+const todayKey=()=>keyFmt.format(new Date());
+const toDate=k=>new Date(k+"T12:00:00Z");
+const toKey=d=>d.toISOString().slice(0,10);
+const addDays=(k,n)=>{const d=toDate(k);d.setUTCDate(d.getUTCDate()+n);return toKey(d)};
+function mondayOf(k){const d=toDate(k);const w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return toKey(d)}
+const weekdayOf=k=>((toDate(k).getUTCDay()+6)%7)+1; // 1 = lundi … 7 = dimanche
+const dayLabel=k=>new Intl.DateTimeFormat("fr-BE",{timeZone:"UTC",weekday:"long",day:"numeric",month:"short"}).format(toDate(k));
+const shortLabel=k=>new Intl.DateTimeFormat("fr-BE",{timeZone:"UTC",day:"numeric",month:"short"}).format(toDate(k));
+
+async function protect(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){location.replace("./");return false}
+  const {data,error}=await db.rpc("is_admin");
+  if(error||data!==true){location.replace("./");return false}
+  $("#loading").style.display="none";return true;
+}
+
+async function loadAll(){
+  const [it,sl,se]=await Promise.all([
+    db.from("content_items").select("*").order("created_at",{ascending:false}),
+    db.from("content_slots").select("*"),
+    db.from("content_settings").select("*")
+  ]);
+  if(it.error||sl.error||se.error){console.error(it.error||sl.error||se.error);okTables=false;
+    $("#alerts").innerHTML='<div class="alert warn">Les tables de cette page ne sont pas encore créées : lance le fichier contenus.sql dans Supabase.</div>';return}
+  items=it.data||[];slots={};(sl.data||[]).forEach(r=>slots[r.weekday]=r.format);
+  settings={};(se.data||[]).forEach(r=>settings[r.key]=r.value);
+}
+const tpl=f=>settings["tpl_"+f]??DEFAULT_TPL[f]??"{titre}";
+const fmtOptions=sel=>Object.entries(FORMATS).map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${v}</option>`).join("");
+
+/* ---------- cartes ---------- */
+function card(it){
+  const planned=!!it.planned_date,late=planned&&it.status!=="poste"&&it.planned_date<todayKey();
+  return `<div class="card st-${esc(it.status)} ${late?"late":""}" data-id="${it.id}">
+    <div class="top">
+      <input data-f="title" value="${esc(it.title)}" aria-label="Titre">
+      <select data-f="format" aria-label="Format">${fmtOptions(it.format)}</select>
+      <select data-f="status" aria-label="Statut">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===it.status?"selected":""}>${v}</option>`).join("")}</select>
+    </div>
+    <div class="plats">${Object.entries(PLATS).map(([k,v])=>`<label><input type="checkbox" data-plat="${k}" ${(it.platforms||[]).includes(k)?"checked":""}> ${v}</label>`).join("")}</div>
+    <label>Légende</label>
+    <textarea data-f="caption" placeholder="Légende à copier-coller sur Meta Business Suite…">${esc(it.caption||"")}</textarea>
+    <div class="grid2">
+      <div><label>Lien vidéo / photo</label><input data-f="link" value="${esc(it.link||"")}" placeholder="https://…"></div>
+      <div><label>À monter par</label><input data-f="editor" value="${esc(it.editor||"")}" placeholder="Moi, ou le nom de ta CM"></div>
+    </div>
+    <div class="acts">
+      ${planned?`<span class="badge">📅 ${esc(dayLabel(it.planned_date))}</span>${late?'<span class="badge" style="background:#f3e3d6;color:var(--warn)">en retard</span>':""}`
+        :`<label style="margin:0;display:flex;gap:6px;align-items:center">Planifier le <input type="date" data-plan style="padding:6px 8px"></label>`}
+      ${it.link?`<a class="btn light small" href="${esc(it.link)}" target="_blank" rel="noopener" style="text-decoration:none">Ouvrir le lien</a>`:""}
+      <button class="btn light small" data-act="tpl" type="button">Utiliser le modèle</button>
+      <button class="btn light small" data-act="copy" type="button">Copier la légende</button>
+      ${planned?'<button class="btn light small" data-act="unplan" type="button">Remettre en idée</button>':""}
+      <button class="btn del small" data-act="del" type="button">Supprimer</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  if(!okTables)return;
+  const wk=weekStart,days=[0,1,2,3,4,5,6].map(i=>addDays(wk,i)),today=todayKey();
+  $("#weekLabel").textContent=`${shortLabel(days[0])} → ${shortLabel(days[6])}`;
+
+  // semaine
+  const inWeek=items.filter(i=>i.planned_date&&i.planned_date>=days[0]&&i.planned_date<=days[6]);
+  const target=Math.max(Object.keys(slots).length,inWeek.length,1);
+  const posted=inWeek.filter(i=>i.status==="poste").length;
+  $("#weekCount").innerHTML=`<strong>${posted}</strong> publié${posted>1?"s":""} sur <strong>${target}</strong> prévu${target>1?"s":""} cette semaine`;
+  $("#weekBar").style.width=Math.min(100,posted/target*100)+"%";
+  $("#week").innerHTML=days.map(d=>{
+    const list=inWeek.filter(i=>i.planned_date===d),sf=slots[weekdayOf(d)];
+    const needsSlot=sf&&!list.some(i=>i.format===sf);
+    if(!list.length&&!needsSlot)return "";
+    const ideas=items.filter(i=>!i.planned_date&&(i.format===sf||!sf));
+    return `<div class="day"><div class="dayname ${d===today?"today":""}">${esc(dayLabel(d))}${d===today?' <span class="tag">aujourd\'hui</span>':""}${sf?` <span class="tag">${esc(FORMATS[sf]||sf)}</span>`:""}</div>
+      ${list.map(card).join("")}
+      ${needsSlot?`<div class="slot" data-day="${d}" data-format="${sf}">Créneau « ${esc(FORMATS[sf]||sf)} » encore vide.
+        <div class="row">
+          ${ideas.length?`<select data-pick><option value="">Choisir une idée…</option>${ideas.map(i=>`<option value="${i.id}">${esc(i.title)}</option>`).join("")}</select><button class="btn light small" data-act="pick" type="button">Planifier</button><span class="muted">ou</span>`:""}
+          <input type="text" data-newtitle placeholder="Nouvelle idée pour ce créneau"><button class="btn small" data-act="newslot" type="button">Ajouter</button>
+        </div></div>`:""}
+    </div>`;
+  }).join("")||'<div class="pb muted">Aucun créneau cette semaine. Règle tes créneaux fixes en bas de page, ou planifie une idée depuis la banque d\'idées.</div>';
+
+  // idées
+  const ideas=items.filter(i=>!i.planned_date);
+  $("#ideaCount").textContent=ideas.length?`${ideas.length} en réserve`:"";
+  $("#ideas").innerHTML=ideas.length?ideas.map(card).join(""):'<div class="muted">Aucune idée pour l\'instant. Note-les dès qu\'elles te viennent, même en une phrase.</div>';
+
+  // publiés
+  const done=items.filter(i=>i.planned_date&&i.status==="poste"&&(i.planned_date<days[0]||i.planned_date>days[6])).sort((a,b)=>b.planned_date.localeCompare(a.planned_date)).slice(0,12);
+  $("#done").innerHTML=done.length?done.map(i=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><span>${esc(i.title)} <span class="badge">${esc(FORMATS[i.format]||i.format)}</span></span><span class="muted">${esc(shortLabel(i.planned_date))}</span></div>`).join(""):'<div class="muted">Rien pour l\'instant.</div>';
+
+  // alertes
+  const tomorrow=addDays(today,1),al=[];
+  const tItems=items.filter(i=>i.planned_date===tomorrow);
+  const tSlot=slots[weekdayOf(tomorrow)];
+  if(tItems.length){
+    const notReady=tItems.filter(i=>["idee","tourne"].includes(i.status));
+    if(notReady.length)al.push(`<div class="alert warn">Demain : « ${esc(notReady[0].title)} » n'est pas encore prêt (${esc(STATUS[notReady[0].status].toLowerCase())}).</div>`);
+  }else if(tSlot){al.push(`<div class="alert warn">Demain, un créneau « ${esc(FORMATS[tSlot]||tSlot)} » est prévu et rien n'est planifié.</div>`)}
+  const todayItems=items.filter(i=>i.planned_date===today&&i.status!=="poste");
+  if(todayItems.length)al.push(`<div class="alert">Aujourd'hui à publier : ${todayItems.map(i=>"« "+esc(i.title)+" »").join(", ")}.</div>`);
+  const late=items.filter(i=>i.planned_date&&i.planned_date<today&&i.status!=="poste").length;
+  if(late)al.push(`<div class="alert warn">${late} contenu${late>1?"s":""} prévu${late>1?"s":""} avant aujourd'hui et pas encore posté${late>1?"s":""}.</div>`);
+  $("#alerts").innerHTML=al.join("");
+
+  // réglages
+  $("#slotsGrid").innerHTML=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map((n,i)=>`<div>${n}<select data-slot="${i+1}"><option value="">—</option>${Object.entries(FORMATS).filter(([k])=>k!=="autre").map(([k,v])=>`<option value="${k}" ${slots[i+1]===k?"selected":""}>${v}</option>`).join("")}</select></div>`).join("");
+  $("#drive").value=settings.drive_link||"";
+  const open=$("#driveOpen");if(settings.drive_link){open.href=settings.drive_link;open.classList.remove("hidden")}else open.classList.add("hidden");
+  $("#tpls").innerHTML=Object.entries(FORMATS).map(([k,v])=>`<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">${v}</div><textarea data-tpl="${k}">${esc(tpl(k))}</textarea></div>`).join("");
+  if(!$("#qFormat").options.length)$("#qFormat").innerHTML=fmtOptions("reel");
+}
+
+/* ---------- actions ---------- */
+async function upd(id,patch,rerender){
+  const {error}=await db.from("content_items").update(patch).eq("id",id);
+  if(error){console.error(error);toast("Impossible d'enregistrer");return false}
+  const it=items.find(x=>x.id===id);Object.assign(it,patch);
+  if(rerender)render();else toast("Enregistré ✓");
+  return true;
+}
+async function addItem(row){
+  const {data,error}=await db.from("content_items").insert(row).select().single();
+  if(error){console.error(error);toast("Impossible d'ajouter");return null}
+  items.unshift(data);render();toast("Ajouté ✓");return data;
+}
+
+document.addEventListener("change",async e=>{
+  const t=e.target,c=t.closest(".card");
+  if(c){
+    const id=c.dataset.id,it=items.find(x=>x.id===id);if(!it)return;
+    if(t.dataset.f){
+      const f=t.dataset.f,v=t.value;
+      const patch={[f]:(f==="title"?v.trim()||it.title:(v.trim()||null))};
+      if(f==="format"||f==="status"){
+        if(f==="status")patch.posted_at=v==="poste"?new Date().toISOString():null;
+        patch[f]=v;await upd(id,patch,true);
+      }else await upd(id,patch,false);
+    }else if(t.dataset.plat){
+      const set=new Set(it.platforms||[]);t.checked?set.add(t.dataset.plat):set.delete(t.dataset.plat);
+      await upd(id,{platforms:[...set]},false);
+    }else if(t.dataset.plan!==undefined&&t.value){
+      await upd(id,{planned_date:t.value},true);
+    }
+    return;
+  }
+  if(t.dataset.slot){
+    const wd=+t.dataset.slot,v=t.value;
+    const r=v?await db.from("content_slots").upsert({weekday:wd,format:v}):await db.from("content_slots").delete().eq("weekday",wd);
+    if(r.error){console.error(r.error);toast("Impossible d'enregistrer");return}
+    v?slots[wd]=v:delete slots[wd];render();toast("Enregistré ✓");
+  }else if(t.id==="drive"){
+    await saveSetting("drive_link",t.value.trim());render();
+  }else if(t.dataset.tpl){
+    await saveSetting("tpl_"+t.dataset.tpl,t.value);
+  }
+});
+async function saveSetting(key,value){
+  const {error}=await db.from("content_settings").upsert({key,value});
+  if(error){console.error(error);toast("Impossible d'enregistrer");return}
+  settings[key]=value;toast("Enregistré ✓");
+}
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const act=b.dataset.act,c=b.closest(".card"),s=b.closest(".slot");
+  if(c){
+    const id=c.dataset.id,it=items.find(x=>x.id===id);if(!it)return;
+    if(act==="del"){if(confirm("Supprimer ce contenu ?")){const {error}=await db.from("content_items").delete().eq("id",id);if(error){toast("Impossible de supprimer");return}items=items.filter(x=>x.id!==id);render()}}
+    else if(act==="unplan")await upd(id,{planned_date:null,status:"idee",posted_at:null},true);
+    else if(act==="tpl"){
+      if((it.caption||"").trim()&&!confirm("Remplacer la légende actuelle par le modèle ?"))return;
+      const text=tpl(it.format).replaceAll("{titre}",it.title);
+      await upd(id,{caption:text},true);
+    }else if(act==="copy"){
+      const text=c.querySelector("textarea[data-f=caption]").value;
+      try{await navigator.clipboard.writeText(text);toast("Légende copiée ✓")}catch(err){c.querySelector("textarea[data-f=caption]").select();toast("Sélectionnée : copie-la")}
+    }
+  }else if(s){
+    const day=s.dataset.day,format=s.dataset.format;
+    if(act==="pick"){const id=s.querySelector("[data-pick]").value;if(!id){toast("Choisis une idée");return}await upd(id,{planned_date:day},true)}
+    else if(act==="newslot"){const title=s.querySelector("[data-newtitle]").value.trim();if(!title){toast("Écris un titre");return}await addItem({title,format,planned_date:day,status:"idee",platforms:format==="story"?["instagram","facebook"]:["instagram","facebook"]})}
+  }
+});
+$("#quick").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const title=$("#qTitle").value.trim();if(!title)return;
+  const r=await addItem({title,format:$("#qFormat").value,link:$("#qLink").value.trim()||null,status:"idee"});
+  if(r){$("#qTitle").value="";$("#qLink").value=""}
+});
+$("#prev").onclick=()=>{weekStart=addDays(weekStart,-7);render()};
+$("#next").onclick=()=>{weekStart=addDays(weekStart,7);render()};
+$("#thisWeek").onclick=()=>{weekStart=mondayOf(todayKey());render()};
+$("#logout").onclick=async()=>{await db.auth.signOut();location.replace("./")};
+
+(async()=>{if(await protect()){weekStart=mondayOf(todayKey());await loadAll();render()}})();
+</script>
+<script src="./admin-nav.js"></script>
+</body>
+</html>
