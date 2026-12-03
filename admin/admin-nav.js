@@ -9,7 +9,7 @@
   var page = (location.pathname.split("/").pop() || "dashboard.html").toLowerCase();
   if (page === "" || page === "index.html") return; // pas sur la page de connexion
 
-  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "croquis.html"];
+  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "trimestre.html", "croquis.html"];
 
   var icons = {
     today:   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
@@ -36,6 +36,18 @@
       a.href = "./croquis.html"; a.textContent = "Croquis";
       var stock = sideNav.querySelector('a[href$="stock.html"]');
       if (stock && stock.nextSibling) sideNav.insertBefore(a, stock.nextSibling); else sideNav.appendChild(a);
+    }
+  } catch (e) {}
+
+  // Ordinateur / tablette : ajoute « Mon trimestre » dans le menu latéral (après Finances)
+  try {
+    var sideNav2 = document.querySelector(".sidebar .nav");
+    if (sideNav2 && !sideNav2.querySelector('a[href$="trimestre.html"]')) {
+      var t = document.createElement("a");
+      t.className = "nav-item" + (page === "trimestre.html" ? " active" : "");
+      t.href = "./trimestre.html"; t.textContent = "Mon trimestre";
+      var fin = sideNav2.querySelector('a[href$="finances.html"]');
+      if (fin && fin.nextSibling) sideNav2.insertBefore(t, fin.nextSibling); else sideNav2.appendChild(t);
     }
   } catch (e) {}
 
@@ -102,7 +114,8 @@
     ["stock.html", "Stock & matériel"],
     ["croquis.html", "Croquis"],
     ["horaires.html", "Horaires"],
-    ["finances.html", "Finances"]
+    ["finances.html", "Finances"],
+    ["trimestre.html", "Mon trimestre"]
   ];
   sheet.innerHTML = '<div class="tl-grab"></div>' + items.map(function (i) {
     return '<a href="./' + i[0] + '"' + (page === i[0] ? ' class="on"' : "") + ">" + i[1] + "</a>";
@@ -123,4 +136,44 @@
   document.body.appendChild(nav);
   document.body.appendChild(bg);
   document.body.appendChild(sheet);
+  // ---- Barre de chrono flottante (rendez-vous en cours) ----
+  (function () {
+    var KEY = "thabs_chrono", pill = null, timer = null, lock = null;
+    function fmt(ms) {
+      var s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+      return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (r < 10 ? "0" : "") + r;
+    }
+    function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+    function keepAwake(on) {
+      try {
+        if (on && !lock && navigator.wakeLock) {
+          navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }).catch(function () {});
+        } else if (!on && lock) { lock.release(); lock = null; }
+      } catch (e) {}
+    }
+    function tick() {
+      var v = read();
+      if (!v || !v.start) { if (pill) { pill.remove(); pill = null; } keepAwake(false); return; }
+      if (Date.now() - new Date(v.start) > 12 * 3600e3) { try { localStorage.removeItem(KEY); } catch (e) {} return; }
+      if (!pill) {
+        pill = document.createElement("div");
+        pill.setAttribute("style", "position:fixed;right:14px;bottom:" + (window.innerWidth < 900 ? "86px" : "18px") + ";z-index:99999;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:999px;background:#2B241F;color:#fff;font:500 13px Jost,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28);cursor:pointer;max-width:calc(100vw - 28px)");
+        pill.innerHTML = '<span data-t style="font-variant-numeric:tabular-nums;font-size:16px;font-weight:600"></span><span data-n style="opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><a data-f href="#" style="background:#fff;color:#2B241F;border-radius:999px;padding:7px 12px;text-decoration:none;font-weight:600;white-space:nowrap">J\u2019ai fini</a>';
+        pill.addEventListener("click", function (e) {
+          var v2 = read(); if (!v2) return;
+          location.href = "./agenda.html?open=" + encodeURIComponent(v2.id) + (e.target.closest("[data-f]") ? "&finish=1" : "");
+          e.preventDefault();
+        });
+        document.body.appendChild(pill);
+      }
+      var el = Date.now() - new Date(v.start), planned = new Date(v.plannedEnd) - new Date(v.plannedStart);
+      pill.querySelector("[data-t]").textContent = fmt(el);
+      pill.querySelector("[data-n]").textContent = (v.client || "") + (el > planned ? " · +" + Math.ceil((el - planned) / 60000) + " min" : " · prévu " + Math.round(planned / 60000) + " min");
+      pill.style.background = el > planned ? "#9a4b1f" : "#2B241F";
+      keepAwake(true);
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { lock = null; tick(); } });
+    window.addEventListener("storage", tick);
+    tick(); timer = setInterval(tick, 1000);
+  })();
 })();
