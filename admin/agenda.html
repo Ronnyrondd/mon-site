@@ -218,6 +218,21 @@
 
     /* ACTIONS RDV */
     .modal { width:min(520px,100%); max-height:90vh; overflow:auto; }
+    .chrono-box { border:1px solid var(--line); border-radius:18px; padding:16px; margin:0 0 16px; background:#faf8f3; }
+    .chrono-box.running { background:var(--ink); color:#fff; border-color:var(--ink); }
+    .chrono-box.late { background:#9a4b1f; border-color:#9a4b1f; }
+    .chrono-big-btn { width:100%; border:0; border-radius:14px; padding:18px 16px; font-size:17px; font-weight:600; cursor:pointer; background:#56622F; color:#fff; font-family:inherit; }
+    .chrono-box.running .chrono-big-btn { background:#fff; color:var(--ink); }
+    .chrono-time { font-family:"Playfair Display",serif; font-size:38px; line-height:1.1; margin:2px 0 4px; font-variant-numeric:tabular-nums; }
+    .chrono-sub { font-size:12px; opacity:.8; margin-bottom:12px; }
+    .chrono-bar { height:6px; border-radius:6px; background:rgba(255,255,255,.25); overflow:hidden; margin:0 0 14px; }
+    .chrono-bar > i { display:block; height:100%; background:#fff; width:0; }
+    .chrono-link { background:none; border:0; padding:8px 0 0; font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; color:inherit; opacity:.85; }
+    .late-box { margin-top:12px; padding:12px; border-radius:12px; background:rgba(255,255,255,.14); font-size:12px; }
+    .late-box textarea { width:100%; min-height:84px; margin:8px 0; border-radius:10px; border:0; padding:10px; font:inherit; font-size:13px; color:var(--ink); }
+    .late-box .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .late-box input[type=number] { width:70px; border-radius:8px; border:0; padding:6px; }
+    .late-btn { border:0; border-radius:10px; padding:10px 14px; font:inherit; font-size:13px; cursor:pointer; background:#fff; color:var(--ink); text-decoration:none; }
     .modal-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:22px; }
     .action-button {
       border:1px solid var(--line); border-radius:100px; padding:11px 15px;
@@ -544,17 +559,18 @@
         .in("status",["pending","confirmed","completed","no_show"])
         .order("starts_at",{ascending:true});
       /* On joint les options (nail art…) ; si cette lecture échoue, l'agenda se charge quand même sans elles. */
-      let {data,error}=await runAppointments(apptSelect+`,
-        actual_started_at, actual_ended_at,
-        appointment_options(option_name_snapshot,quantity)`);
-      if(error){
-        console.warn("Chronomètre non chargé (colonnes manquantes ?)",error);
-        ({data,error}=await runAppointments(apptSelect+`,
-        appointment_options(option_name_snapshot,quantity)`));
-      }
-      if(error){
-        console.warn("Options du rendez-vous non chargées",error);
-        ({data,error}=await runAppointments(apptSelect));
+      const optSel="appointment_options(service_option_id,option_name_snapshot,price_cents_snapshot,quantity)";
+      const tiers=[
+        apptSelect+`, actual_started_at, actual_ended_at, booked_summary, ${optSel}`,
+        apptSelect+`, actual_started_at, actual_ended_at, ${optSel}`,
+        apptSelect+`, ${optSel}`,
+        apptSelect
+      ];
+      let data=null,error=null;
+      for(const sel of tiers){
+        ({data,error}=await runAppointments(sel));
+        if(!error)break;
+        console.warn("Lecture de l’agenda : colonnes optionnelles absentes, nouvel essai",error);
       }
 
       if(error){
@@ -563,6 +579,7 @@
         return;
       }
       appointments=data || [];
+      chronoReconcile(appointments);
       try{
         const [ex,wk]=await Promise.all([
           supabaseClient.from("schedule_exceptions").select("starts_at,ends_at,exception_type,label").lt("starts_at",end.toISOString()).gt("ends_at",start.toISOString()),
@@ -865,25 +882,40 @@
       const h=Math.floor(total/60),m=total%60;
       return h?`${h} h ${String(m).padStart(2,"0")}`:`${m} min`;
     }
-    function timerLine(a){
-      if(!a.actual_started_at)return "";
+    const CHRONO_KEY="thabs_chrono";
+    function chronoStore(a){try{localStorage.setItem(CHRONO_KEY,JSON.stringify({id:a.id,client:a.clients?a.clients.first_name:"",service:a.service_name_snapshot,start:a.actual_started_at,plannedEnd:a.ends_at,plannedStart:a.starts_at}))}catch(e){}}
+    function chronoClear(id){try{const v=JSON.parse(localStorage.getItem(CHRONO_KEY)||"null");if(!v||!id||v.id===id)localStorage.removeItem(CHRONO_KEY)}catch(e){}}
+    function chronoReconcile(list){
+      try{
+        const v=JSON.parse(localStorage.getItem(CHRONO_KEY)||"null");
+        if(v){const a=list.find(x=>x.id===v.id);if(a&&(a.actual_ended_at||!["pending","confirmed"].includes(a.status)))chronoClear(v.id)}
+        else{const r=list.find(x=>x.actual_started_at&&!x.actual_ended_at&&["pending","confirmed"].includes(x.status)&&Date.now()-new Date(x.actual_started_at)<12*3600e3);if(r)chronoStore(r)}
+      }catch(e){}
+    }
+    function chronoBox(a){
+      if(a.status==="no_show")return "";
       const planned=new Date(a.ends_at)-new Date(a.starts_at);
-      if(a.actual_ended_at){
+      if(a.status==="completed"||a.actual_ended_at){
+        if(!a.actual_started_at||!a.actual_ended_at)return a.status==="completed"?`<div class="chrono-box"><div class="chrono-sub" style="margin:0 0 8px">Durée réelle non enregistrée</div><button class="action-button" type="button" data-action="edit-times">Saisir le temps réel</button></div>`:"";
         const real=new Date(a.actual_ended_at)-new Date(a.actual_started_at);
-        return `<div class="detail"><span>Durée réelle</span><strong>${fmtDuration(real)} <span style="font-weight:400;opacity:.7">(prévu ${fmtDuration(planned)})</span></strong></div>`;
+        return `<div class="chrono-box"><div class="chrono-sub" style="margin:0 0 4px">Durée réelle</div><div class="chrono-time" style="font-size:28px">${fmtDuration(real)} <span style="font-size:14px;font-family:inherit;opacity:.65">prévu ${fmtDuration(planned)}</span></div><button class="chrono-link" type="button" data-action="edit-times">Modifier le temps réel</button></div>`;
       }
-      return `<div class="detail"><span>En cours</span><strong><span id="timer-live"></span> <span style="font-weight:400;opacity:.7">(prévu ${fmtDuration(planned)})</span></strong></div>`;
+      if(!a.actual_started_at)return `<div class="chrono-box"><button class="chrono-big-btn" type="button" data-action="timer-start">▶ Je commence le rendez-vous</button></div>`;
+      return `<div class="chrono-box running" id="chrono-box"><div class="chrono-sub" style="margin:0">En cours depuis ${timeFormat.format(new Date(a.actual_started_at))} · prévu ${fmtDuration(planned)}</div><div class="chrono-time" id="timer-live"></div><div class="chrono-bar"><i id="timer-fill"></i></div><button class="chrono-big-btn" type="button" data-action="timer-stop">■ J’ai fini · encaisser</button><div><button class="chrono-link" type="button" data-action="late-open">Prévenir la cliente suivante</button> · <button class="chrono-link" type="button" data-action="edit-times">Modifier l’heure de début</button></div><div id="late-area"></div></div>`;
     }
     let timerInterval=null;
     function startTimerTicker(a){
       clearInterval(timerInterval);
-      if(!a.actual_started_at||a.actual_ended_at)return;
+      if(!a.actual_started_at||a.actual_ended_at||a.status==="completed")return;
+      const planned=new Date(a.ends_at)-new Date(a.starts_at);
       const tick=()=>{
         const el=document.getElementById("timer-live");
         if(!el){clearInterval(timerInterval);return}
-        const sec=Math.max(0,Math.floor((Date.now()-new Date(a.actual_started_at))/1000));
-        const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),r=sec%60;
-        el.textContent=`${h?h+" h ":""}${String(m).padStart(2,"0")} min ${String(r).padStart(2,"0")} s`;
+        const ms=Math.max(0,Date.now()-new Date(a.actual_started_at));
+        const sec=Math.floor(ms/1000),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),r=sec%60;
+        el.textContent=`${h?h+":":""}${String(m).padStart(h?2:1,"0")}:${String(r).padStart(2,"0")}`;
+        const fill=document.getElementById("timer-fill");if(fill)fill.style.width=Math.min(100,ms/planned*100)+"%";
+        document.getElementById("chrono-box")?.classList.toggle("late",ms>planned);
       };
       tick();timerInterval=setInterval(tick,1000);
     }
@@ -892,6 +924,7 @@
       const {error}=await supabaseClient.from("appointments").update({actual_started_at:now,actual_ended_at:null}).eq("id",a.id);
       if(error){console.error(error);alert("Impossible de lancer le chronomètre. Le SQL « chrono-rdv.sql » a-t-il été exécuté ?");return}
       a.actual_started_at=now;a.actual_ended_at=null;
+      chronoStore(a);
       openAppointment(a);
       loadAppointments();
     }
@@ -900,9 +933,137 @@
       const {error}=await supabaseClient.from("appointments").update({actual_ended_at:now}).eq("id",a.id);
       if(error){console.error(error);alert("Impossible d’arrêter le chronomètre.");return}
       a.actual_ended_at=now;
+      chronoClear(a.id);
       clearInterval(timerInterval);
       openAppointment(a);
       showCompleteForm(a);
+    }
+
+    /* ---- Prestation réellement réalisée (prix selon la grille) ---- */
+    async function showServiceForm(a){
+      const area=document.getElementById("appointment-action-area");
+      area.innerHTML='<div class="form-box"><h3 class="form-title">Prestation réalisée</h3><div class="form-message">Chargement…</div></div>';
+      let services=[];
+      try{
+        const {data,error}=await supabaseClient.from("services").select("id,name,category,price_cents,duration_minutes").eq("is_active",true).order("display_order");
+        if(error)throw error;services=data||[];
+      }catch(e){console.error(e);area.innerHTML='<div class="form-box"><div class="form-message error-message">Impossible de charger les prestations.</div></div>';return}
+      if(a.service_id&&!services.some(x=>x.id===a.service_id))services.unshift({id:a.service_id,name:a.service_name_snapshot,category:"",price_cents:a.service_price_cents_snapshot,duration_minutes:a.service_duration_minutes_snapshot});
+      const cache={};
+      const loadOpts=async id=>{
+        if(cache[id])return cache[id];
+        let {data,error}=await supabaseClient.rpc("get_public_service_options",{p_service_id:id});
+        if(error||!Array.isArray(data)){
+          ({data,error}=await supabaseClient.from("service_options").select("id,name,category,price_cents,duration_minutes").eq("is_active",true).order("display_order"));
+        }
+        return cache[id]=data||[];
+      };
+      const euroC=c=>euro.format(c/100);
+      const oldGrid=(a.service_price_cents_snapshot||0)*(a.service_quantity||1)+(a.appointment_options||[]).reduce((t,o)=>t+(o.price_cents_snapshot||0)*Number(o.quantity||1),0);
+      const cur=new Map();
+      (a.appointment_options||[]).forEach(o=>cur.set(o.service_option_id||("n:"+o.option_name_snapshot),Number(o.quantity||1)));
+      const st={service_id:a.service_id||services[0]?.id,qty:a.service_quantity||1,opts:new Map()};
+      let oldOptTotal=null;
+      async function draw(first){
+        const svc=services.find(x=>x.id===st.service_id);
+        const opts=await loadOpts(st.service_id);
+        if(first){opts.forEach(o=>{const q=cur.get(o.id)??cur.get("n:"+o.name);if(q)st.opts.set(o.id,q)})}
+        else{[...st.opts.keys()].forEach(id=>{if(!opts.some(o=>o.id===id))st.opts.delete(id)})}
+        const nail=opts.filter(o=>o.category!=="réparation"),rep=opts.filter(o=>o.category==="réparation");
+        const nailSel=nail.find(o=>st.opts.has(o.id))?.id||"";
+        const row=(label,sub,inner)=>`<div class="form-field" style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0"><div><strong style="font-size:13px">${label}</strong><div style="font-size:11px;opacity:.7">${sub}</div></div>${inner}</div>`;
+        const grid=(svc?svc.price_cents*(svc.category==="réparation"?st.qty:1):0)+[...st.opts].reduce((t,[id,q])=>{const o=opts.find(x=>x.id===id);return t+(o?o.price_cents*q:0)},0);
+        const newExpected=Math.max(0,(a.expected_price_cents||0)+grid-oldGrid);
+        area.innerHTML=`<div class="form-box"><h3 class="form-title">Prestation réalisée</h3>
+          <div class="form-message">Choisis ce qui a vraiment été fait. Le prix suit ta grille tarifaire, il n’est pas modifiable ici. Le rendez-vous d’origine reste visible (« Réservé au départ »).</div>
+          <div class="form-field"><label>Prestation</label><select id="svc-select">${services.map(x=>`<option value="${x.id}" ${x.id===st.service_id?"selected":""}>${escapeHtml(x.name)} · ${euroC(x.price_cents)}</option>`).join("")}</select></div>
+          ${svc?.category==="réparation"?row("Nombre d’ongles","par ongle",`<span><button type="button" class="action-button" id="svc-minus">−</button> <strong>${st.qty}</strong> <button type="button" class="action-button" id="svc-plus">+</button></span>`):""}
+          ${nail.length?`<div style="margin:12px 0 4px"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.7;margin-bottom:2px">Nail art</div>
+            <label style="display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;font-size:13px;padding:9px 0;text-transform:none;letter-spacing:0;font-weight:400;color:inherit;"><input style="width:auto;margin:0;flex:none;" type="radio" name="na" value="" ${nailSel===""?"checked":""}> Sans nail art</label>
+            ${nail.map(o=>`<label style="display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;font-size:13px;padding:9px 0;text-transform:none;letter-spacing:0;font-weight:400;color:inherit;"><input style="width:auto;margin:0;flex:none;" type="radio" name="na" value="${o.id}" ${nailSel===o.id?"checked":""}> <span>${escapeHtml(o.name)} <span style="opacity:.65">+ ${euroC(o.price_cents)}</span></span></label>`).join("")}</div>`:""}
+          ${rep.map(o=>row(escapeHtml(o.name),`+ ${euroC(o.price_cents)} par ongle`,`<span><button type="button" class="action-button" data-rm="${o.id}">−</button> <strong>${st.opts.get(o.id)||0}</strong> <button type="button" class="action-button" data-rp="${o.id}">+</button></span>`)).join("")}
+          <div class="detail" style="margin-top:10px"><span>Nouveau prix prévu</span><strong id="svc-total"></strong></div>
+          <div id="svc-msg" class="form-message">${a.status==="completed"?"Le paiement déjà encaissé et le stock déjà déduit ne changent pas : corrige-les séparément si besoin.":""}</div>
+          <button id="svc-save" class="action-button primary" type="button">Enregistrer la prestation réalisée</button></div>`;
+        document.getElementById("svc-total").innerHTML=`${euroC(newExpected)} <span style="font-weight:400;opacity:.65">(avant : ${euroC(a.expected_price_cents||0)})</span>`;
+        document.getElementById("svc-select").addEventListener("change",async e=>{st.service_id=e.target.value;st.qty=1;st.opts.clear();await draw(false)});
+        document.getElementById("svc-minus")?.addEventListener("click",()=>{st.qty=Math.max(1,st.qty-1);draw(false)});
+        document.getElementById("svc-plus")?.addEventListener("click",()=>{st.qty=Math.min(10,st.qty+1);draw(false)});
+        area.querySelectorAll('input[name="na"]').forEach(r=>r.addEventListener("change",()=>{nail.forEach(o=>st.opts.delete(o.id));if(r.value)st.opts.set(r.value,1);draw(false)}));
+        area.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.rm,q=(st.opts.get(id)||0)-1;q>0?st.opts.set(id,q):st.opts.delete(id);draw(false)}));
+        area.querySelectorAll("[data-rp]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.rp;st.opts.set(id,Math.min(10,(st.opts.get(id)||0)+1));draw(false)}));
+        document.getElementById("svc-save").addEventListener("click",async()=>{
+          const btn=document.getElementById("svc-save"),msg=document.getElementById("svc-msg");
+          btn.disabled=true;msg.textContent="Enregistrement…";msg.className="form-message";
+          const payload=[...st.opts].map(([id,quantity])=>({id,quantity}));
+          const {data,error}=await supabaseClient.rpc("admin_update_appointment_done",{p_appointment_id:a.id,p_service_id:st.service_id,p_service_quantity:svc?.category==="réparation"?st.qty:1,p_options:payload});
+          if(error||!data?.success){console.error(error);btn.disabled=false;msg.textContent=(error&&error.message)||"Enregistrement impossible (le SQL prestation-realisee.sql est-il lancé ?).";msg.className="form-message error-message";return}
+          closeModal();await loadAppointments();
+          const fresh=appointments.find(x=>x.id===a.id);if(fresh)openAppointment(fresh);
+        });
+      }
+      await draw(true);
+    }
+
+    function nextAppointmentAfter(a){
+      const day=d=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Brussels"}).format(new Date(d));
+      return appointments.filter(x=>x.id!==a.id&&["pending","confirmed"].includes(x.status)&&new Date(x.starts_at)>new Date(a.starts_at)&&day(x.starts_at)===day(a.starts_at))
+        .sort((x,y)=>new Date(x.starts_at)-new Date(y.starts_at))[0]||null;
+    }
+    function toggleLateBox(a){
+      const box=document.getElementById("late-area");if(!box)return;
+      if(box.innerHTML){box.innerHTML="";return}
+      const next=nextAppointmentAfter(a);
+      if(!next){box.innerHTML='<div class="late-box">Aucun rendez-vous suivant aujourd’hui.</div>';return}
+      const c=next.clients||{};
+      const overrun=Math.max(0,Math.ceil((Date.now()-new Date(a.ends_at))/60000));
+      const delay0=Math.max(5,Math.ceil(overrun/5)*5);
+      const build=n=>`Bonjour ${c.first_name||""}, je prends un peu de retard sur le rendez-vous précédent (environ ${n} min). Merci beaucoup pour votre compréhension, j’ai hâte de vous retrouver ! Thab’s Lab`;
+      box.innerHTML=`<div class="late-box"><div><strong>${escapeHtml(c.first_name||"Cliente suivante")}</strong> · ${timeFormat.format(new Date(next.starts_at))}</div>
+        <div class="row" style="margin-top:8px">Retard estimé <input id="late-min" type="number" min="5" step="5" value="${delay0}"> min</div>
+        <textarea id="late-text">${escapeHtml(build(delay0))}</textarea>
+        <div class="row" id="late-btns"></div></div>`;
+      const ta=document.getElementById("late-text"),mi=document.getElementById("late-min");
+      mi.addEventListener("input",()=>{ta.value=build(Number(mi.value)||delay0)});
+      const btns=document.getElementById("late-btns");
+      const refresh=()=>{
+        const body=encodeURIComponent(ta.value);
+        const phone=String(c.phone||"").replace(/[^\d+]/g,"");
+        btns.innerHTML=(phone?`<a class="late-btn" href="sms:${phone}?&body=${body}">💬 SMS</a>`:"")
+          +(c.email?`<a class="late-btn" href="mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent("Petit retard — Thab’s Lab")}&body=${body}">✉️ E-mail</a>`:"")
+          +(!phone&&!c.email?"Pas de téléphone ni d’e-mail pour cette cliente.":"");
+      };
+      ta.addEventListener("input",refresh);mi.addEventListener("input",refresh);refresh();
+    }
+    function hhmm(d){return toLocalTimeInput(new Date(d))}
+    function showTimesForm(a){
+      const area=document.getElementById("appointment-action-area");
+      const st=a.actual_started_at||a.starts_at,en=a.actual_ended_at||a.ends_at;
+      area.innerHTML=`<div class="form-box"><h3 class="form-title">Temps réel du rendez-vous</h3>
+        <div class="form-grid">
+          <div class="form-field"><label>Début réel</label><input id="real-start" type="time" step="60" value="${hhmm(st)}"></div>
+          <div class="form-field"><label>Fin réelle</label><input id="real-end" type="time" step="60" value="${hhmm(en)}"></div>
+        </div>
+        <div id="real-msg" class="form-message">Heures du jour du rendez-vous, du début à la fin, tout compris.</div>
+        <button id="real-save" class="action-button primary" type="button">Enregistrer</button>
+        ${a.actual_started_at?'<button id="real-clear" class="action-button" type="button">Effacer le temps réel</button>':""}</div>`;
+      const day=toLocalDateInput(new Date(a.starts_at));
+      document.getElementById("real-save").addEventListener("click",async()=>{
+        const msg=document.getElementById("real-msg");
+        const s1=document.getElementById("real-start").value,e1=document.getElementById("real-end").value;
+        if(!s1||!e1){msg.textContent="Indique l’heure de début et de fin.";msg.className="form-message error-message";return}
+        const sd=brusselsLocalToDate(day,s1),ed=brusselsLocalToDate(day,e1);
+        if(ed<=sd){msg.textContent="La fin doit être après le début.";msg.className="form-message error-message";return}
+        const {error}=await supabaseClient.from("appointments").update({actual_started_at:sd.toISOString(),actual_ended_at:ed.toISOString()}).eq("id",a.id);
+        if(error){console.error(error);msg.textContent="Enregistrement impossible (le SQL chrono-rdv.sql est-il lancé ?).";msg.className="form-message error-message";return}
+        a.actual_started_at=sd.toISOString();a.actual_ended_at=ed.toISOString();chronoClear(a.id);
+        openAppointment(a);loadAppointments();
+      });
+      document.getElementById("real-clear")?.addEventListener("click",async()=>{
+        const {error}=await supabaseClient.from("appointments").update({actual_started_at:null,actual_ended_at:null}).eq("id",a.id);
+        if(error){console.error(error);return}
+        a.actual_started_at=null;a.actual_ended_at=null;chronoClear(a.id);openAppointment(a);loadAppointments();
+      });
     }
 
     function openAppointment(a){
@@ -920,31 +1081,30 @@
       let actions="";
       if(isCompleted){
         actions=`
+          <button class="action-button" type="button" data-action="edit-service">Modifier la prestation</button>
           <button class="action-button" type="button" data-action="payment">Modifier le paiement</button>
           <button class="action-button" type="button" data-action="add-stock">+ Ajouter une utilisation stock</button>
           <button class="action-button danger" type="button" data-action="no-show">Marquer comme non réalisé</button>`;
       }else if(isNoShow){
         actions=`<button class="action-button primary" type="button" data-action="restore">Rétablir le rendez-vous</button>`;
       }else{
-        const timerBtn=a.actual_started_at
-          ? `<button class="action-button primary" type="button" data-action="timer-stop">■ J’ai fini</button>`
-          : `<button class="action-button primary" type="button" data-action="timer-start">▶ Je commence</button>`;
         actions=`
-          ${timerBtn}
+          <button class="action-button" type="button" data-action="edit-service">Modifier la prestation</button>
           <button class="action-button" type="button" data-action="edit">Modifier</button>
           <button class="action-button" type="button" data-action="complete">Terminer</button>
           <button class="action-button danger" type="button" data-action="cancel">Annuler</button>`;
       }
 
       document.getElementById("modal-content").innerHTML=`
+        ${chronoBox(a)}
         <div class="detail"><span>Cliente</span><strong>${escapeHtml(client)}</strong></div>
         <div class="detail"><span>Date</span><strong>${capitalize(fullDate.format(new Date(a.starts_at)))}</strong></div>
         <div class="detail"><span>Heure</span><strong>${timeFormat.format(new Date(a.starts_at))} – ${timeFormat.format(new Date(a.ends_at))}</strong></div>
-        <div class="detail"><span>Prestation</span><strong>${escapeHtml(a.service_name_snapshot)}${quantity}${optionsHtml}</strong></div>
+        <div class="detail"><span>${a.booked_summary?"Prestation réalisée":"Prestation"}</span><strong>${escapeHtml(a.service_name_snapshot)}${quantity}${optionsHtml}</strong></div>
+        ${a.booked_summary?`<div class="detail"><span>Réservé au départ</span><strong style="font-weight:400">${escapeHtml(a.booked_summary)}</strong></div>`:""}
         <div class="detail"><span>Montant prévu</span><strong>${euro.format((a.expected_price_cents||0)/100)}</strong></div>
         ${paymentLine}
         <div class="detail"><span>Statut</span><strong><span class="status-pill ${escapeHtml(a.status)}">${escapeHtml(statusLabel)}</span></strong></div>
-        ${timerLine(a)}
         ${a.private_notes?`<div class="detail"><span>Note privée</span><strong>${escapeHtml(a.private_notes)}</strong></div>`:""}
         <div id="appointment-preparation" class="prep-box"><h3 class="prep-title">Préparation du rendez-vous</h3><div class="prep-loading">Chargement des préférences…</div></div>
         <div id="appointment-action-area"></div>
@@ -952,6 +1112,9 @@
       `;
 
       document.querySelector('[data-action="timer-start"]')?.addEventListener("click",()=>startTimer(a));
+      document.querySelector('[data-action="edit-service"]')?.addEventListener("click",()=>showServiceForm(a));
+      document.querySelector('[data-action="edit-times"]')?.addEventListener("click",()=>showTimesForm(a));
+      document.querySelector('[data-action="late-open"]')?.addEventListener("click",()=>toggleLateBox(a));
       document.querySelector('[data-action="timer-stop"]')?.addEventListener("click",()=>stopTimer(a));
       startTimerTicker(a);
       document.querySelector('[data-action="edit"]')?.addEventListener("click",()=>showEditForm(a));
@@ -1535,6 +1698,10 @@
       input.addEventListener("input",render);
     }
 
+    function defaultRealEnd(a){
+      const planned=new Date(a.ends_at).getTime(),now=Date.now();
+      return (now-planned<2*3600e3&&now-planned>-30*60e3)?now:planned;
+    }
     async function showCompleteForm(a){
       completionExtraStock=[];
       const area=document.getElementById("appointment-action-area");
@@ -1551,6 +1718,14 @@
               <select id="payment-method">
                 <option value="card">Carte</option><option value="qr">QR</option><option value="cash">Espèces</option><option value="bank_transfer">Virement</option><option value="other">Autre</option>
               </select>
+            </div>
+            <div class="form-field">
+              <label>Début réel</label>
+              <input id="done-start" type="time" step="60" value="${toLocalTimeInput(new Date(a.actual_started_at||a.starts_at))}">
+            </div>
+            <div class="form-field">
+              <label>Fin réelle</label>
+              <input id="done-end" type="time" step="60" value="${toLocalTimeInput(new Date(a.actual_ended_at||defaultRealEnd(a)))}">
             </div>
           </div>
 
@@ -1634,6 +1809,18 @@
       const {data,error}=await supabaseClient.rpc("admin_complete_appointment_with_stock",{p_appointment_id:a.id,p_amount_cents:Math.round(amount*100),p_payment_method:method,p_stock_usage:stockUsage});
       if(error){console.error(error);button.disabled=false;message.textContent=error.message||"Le rendez-vous n’a pas pu être terminé.";message.className="form-message error-message";return}
       if(!data?.success){button.disabled=false;message.textContent="Le rendez-vous n’a pas pu être terminé.";message.className="form-message error-message";return}
+      try{
+        const s1=document.getElementById("done-start")?.value,e1=document.getElementById("done-end")?.value;
+        if(s1&&e1){
+          const day=toLocalDateInput(new Date(a.starts_at));
+          const sd=brusselsLocalToDate(day,s1),ed=brusselsLocalToDate(day,e1);
+          if(ed>sd){
+            const {error:te}=await supabaseClient.from("appointments").update({actual_started_at:sd.toISOString(),actual_ended_at:ed.toISOString()}).eq("id",a.id);
+            if(te)console.warn("Temps réel non enregistré",te);
+          }
+        }
+      }catch(e){console.warn(e)}
+      chronoClear(a.id);
       closeModal();await loadAppointments();
     }
 
@@ -1895,14 +2082,14 @@
 
     async function init(){
       if(!await protectPage()) return;
-      let openId=null;try{openId=new URLSearchParams(location.search).get("open")}catch(e){}
+      let openId=null,finishId=false;try{const q=new URLSearchParams(location.search);openId=q.get("open");finishId=q.get("finish")==="1"}catch(e){}
       if(openId){
         const {data:o}=await supabaseClient.from("appointments").select("id,starts_at").eq("id",openId).maybeSingle();
         if(o&&o.starts_at){currentDate=new Date(o.starts_at);setView("day")}
         try{history.replaceState(null,"",location.pathname)}catch(e){}
       }
       await loadAppointments();
-      if(openId){const a=appointments.find(x=>x.id===openId);if(a)openAppointment(a)}
+      if(openId){const a=appointments.find(x=>x.id===openId);if(a){openAppointment(a);if(finishId&&a.actual_started_at&&!a.actual_ended_at&&a.status!=="completed")stopTimer(a)}}
     }
     init();
   
