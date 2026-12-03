@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Mon trimestre | Thab's Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#f7f3ec;--white:#fffdf9;--ink:#292824;--muted:#77746d;--sage-light:#e7eadf;--rose-light:#eee1dc;--sage-dark:#76806d;--line:rgba(41,40,36,.10);--danger:#9a4b4b}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:"DM Sans",sans-serif}
+.app{min-height:100vh;display:grid;grid-template-columns:245px 1fr}.sidebar{height:100vh;position:sticky;top:0;padding:34px 24px 26px;background:var(--ink);color:white;display:flex;flex-direction:column}
+.brand{padding:0 12px 38px;font-size:14px;font-weight:600;letter-spacing:.17em}.nav{display:flex;flex-direction:column;gap:6px}
+.nav-item{padding:13px 14px;border-radius:12px;color:#ffffff9e;text-decoration:none}.nav-item.active,.nav-item:hover{background:#ffffff17;color:white}
+.bottom{margin-top:auto}.logout{width:100%;padding:12px 14px;border:1px solid #ffffff24;border-radius:12px;background:transparent;color:#ffffffb8;text-align:left;font:inherit;cursor:pointer}
+.content{padding:44px clamp(25px,4vw,65px) 70px;max-width:1200px}.top{display:flex;justify-content:space-between;gap:20px;margin-bottom:30px;align-items:flex-start}.eyebrow{color:var(--sage-dark);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:7px 0 0;font:500 clamp(36px,4vw,52px)/1 "Playfair Display",serif}.sub{margin-top:10px;color:var(--muted);font-size:13px;line-height:1.5}
+select,input{font:inherit;color:var(--ink)}select{padding:11px 15px;border:1px solid var(--line);border-radius:100px;background:white}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:22px}.stat,.panel{border:1px solid var(--line);background:var(--white);border-radius:18px}
+.stat{padding:22px;min-height:130px}.stat:nth-child(2){background:var(--sage-light)}.stat:nth-child(3){background:var(--rose-light)}.label{font-size:11px;color:var(--muted);font-weight:600}
+.value{margin-top:22px;font:500 29px "Playfair Display",serif}.detail{margin-top:8px;font-size:11px;color:var(--muted);line-height:1.4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.panel{overflow:hidden;margin-bottom:20px}.grid .panel{margin-bottom:0}.ph{padding:21px 23px;border-bottom:1px solid var(--line);font:500 22px "Playfair Display",serif}
+.row{padding:14px 23px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:18px;font-size:13px}.row:last-child{border:0}
+.row .rm{color:var(--muted);font-size:11px;margin-top:3px}.amount{font-weight:600;white-space:nowrap}.row.total{background:#fbf8f1;font-weight:600}
+.empty{padding:26px 23px;color:var(--muted);font-size:13px}.note{padding:14px 23px 20px;color:var(--muted);font-size:11px;line-height:1.55}
+.form{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:10px;padding:16px 23px;border-top:1px solid var(--line);background:#fbf8f1;align-items:end}
+.form label{display:block;font-size:11px;color:var(--muted);font-weight:600}.form input{width:100%;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:white}
+.btn{border:0;border-radius:100px;background:var(--sage-dark);color:white;padding:11px 18px;font:600 13px "DM Sans",sans-serif;cursor:pointer}.btn.light{background:white;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:7px 12px;font-size:12px}.btn.del{background:transparent;color:var(--danger);border:1px solid rgba(154,75,75,.35)}
+.vatrow{padding:14px 23px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px}
+.vatrow input{width:130px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:white;text-align:right}
+.vatrow.result{background:var(--sage-light);font-weight:600;font-size:15px}.vatrow.final{background:#fbf8f1;font-weight:600;font-size:15px;border-bottom:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;padding:18px 23px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:white;padding:11px 18px;border-radius:999px;font-size:13px;z-index:60}
+.loading{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:var(--cream);color:var(--muted)}
+.hidden{display:none!important}
+@media(max-width:900px){.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
+@media(max-width:760px){.app{display:block}.sidebar{display:none}.content{padding:30px 20px}.top{flex-direction:column}}
+@media(max-width:480px){.stats{grid-template-columns:1fr}}
+@media print{.sidebar,.top select,.actions,.form,.no-print,.tl-nav,.tl-sheet,.tl-sheet-bg,.btn{display:none!important}.app{display:block}body{background:white}.content{padding:0}.panel,.stat{break-inside:avoid}.vatrow input{border:0;background:transparent;text-align:right}}
+</style>
+</head>
+<body>
+<div id="loading" class="loading">Vérification de ton espace…</div>
+<div class="app">
+<aside class="sidebar">
+<div class="brand">THAB'S LAB</div>
+<nav class="nav">
+<a class="nav-item" href="./dashboard.html">Vue d'ensemble</a>
+<a class="nav-item" href="./agenda.html">Agenda</a>
+<a class="nav-item" href="./clientes.html">Clientes</a>
+<a class="nav-item" href="./prestations.html">Prestations</a>
+<a class="nav-item" href="./stock.html">Stock &amp; matériel</a>
+<a class="nav-item" href="./horaires.html">Horaires</a>
+<a class="nav-item" href="./finances.html">Finances</a>
+<a class="nav-item active" href="./trimestre.html">Mon trimestre</a>
+</nav>
+<div class="bottom"><button id="logout" class="logout" type="button">Se déconnecter</button></div>
+</aside>
+
+<main class="content">
+<div class="top">
+<div><div class="eyebrow">Comptabilité</div><h1>Mon trimestre</h1><div id="range" class="sub"></div></div>
+<select id="quarter" aria-label="Trimestre"></select>
+</div>
+
+<section class="stats">
+<div class="stat"><div class="label">Recettes salon (TVA comprise)</div><div class="value" id="sTtc">—</div><div class="detail">paiements enregistrés moins remboursements, espèces comprises</div></div>
+<div class="stat"><div class="label">Hors TVA</div><div class="value" id="sHt">—</div><div class="detail">ce qui est vraiment ton chiffre d'affaires</div></div>
+<div class="stat"><div class="label">TVA collectée (21 %)</div><div class="value" id="sVat">—</div><div class="detail">à reverser, ce n'est pas ton argent</div></div>
+<div class="stat"><div class="label">En poche (estimation)</div><div class="value" id="sPocket">—</div><div class="detail">après dépenses, cotisations, TVA et impôt mis de côté</div></div>
+</section>
+
+<section class="grid">
+<div class="panel"><div class="ph">Salon · par mois</div><div id="byMonth"></div></div>
+<div class="panel"><div class="ph">Salon · par moyen de paiement</div><div id="byMethod"></div></div>
+</section>
+
+<section class="panel">
+<div class="ph">Autres activités</div>
+<div class="note" style="padding-top:16px">Danse, cours de langue, consultance… À remplir à la main d'après tes factures (Billit). Une ligne par facture ou par mois, montants hors TVA.</div>
+<div id="others"></div>
+<form id="otherForm" class="form no-print" autocomplete="off">
+<div><label for="oAct">Activité</label><input id="oAct" placeholder="Ex. Danse, Cours de langue" required></div>
+<div><label for="oHt">Montant hors TVA (€)</label><input id="oHt" inputmode="decimal" placeholder="495,87" required></div>
+<div><label for="oVat">TVA (€)</label><input id="oVat" inputmode="decimal" placeholder="104,13" required></div>
+<button class="btn" type="submit">Ajouter</button>
+</form>
+</section>
+
+<section class="panel">
+<div class="ph">TVA du trimestre <span style="font-size:13px;font-family:'DM Sans',sans-serif;color:var(--muted)">· estimation</span></div>
+<div class="vatrow"><span>TVA collectée · salon</span><span class="amount" id="vSalon">—</span></div>
+<div class="vatrow"><span>TVA collectée · autres activités</span><span class="amount" id="vOthers">—</span></div>
+<div class="vatrow"><span>TVA déductible (sur tes dépenses, d'après Billit)</span><input id="vDed" inputmode="decimal" placeholder="0,00"></div>
+<div class="vatrow result"><span>TVA due pour le trimestre</span><span id="vDue">—</span></div>
+<div class="vatrow"><span>Acomptes de TVA déjà versés</span><input id="vAdv" inputmode="decimal" placeholder="0,00"></div>
+<div class="vatrow final"><span>Reste à payer (ou à récupérer)</span><span id="vBalance">—</span></div>
+<div class="note">Estimation à titre indicatif, calculée avec 21 % sur tout. Ton comptable fait foi : c'est lui qui établit la déclaration. La TVA déductible vient des factures et tickets de Billit.</div>
+</section>
+
+<section class="panel">
+<div class="ph">Ce qu'il te reste vraiment <span style="font-size:13px;font-family:'DM Sans',sans-serif;color:var(--muted)">· estimation</span></div>
+<div class="vatrow"><span>Chiffre d'affaires hors TVA (salon + autres activités)</span><span class="amount" id="pCa">—</span></div>
+<div class="vatrow"><span>Dépenses du trimestre hors TVA (total Billit)</span><input id="pExp" inputmode="decimal" placeholder="0,00"></div>
+<div class="vatrow"><span>Cotisations sociales du trimestre</span><input id="pSoc" inputmode="decimal" placeholder="920,00"></div>
+<div class="vatrow result"><span>Bénéfice avant impôt</span><span id="pProfit">—</span></div>
+<div class="vatrow"><span>Impôt à mettre de côté, <input id="pRate" inputmode="decimal" style="width:64px;padding:7px 10px"> % du bénéfice</span><span class="amount" id="pTax">—</span></div>
+<div class="vatrow final"><span>En poche, réellement à toi</span><span id="pPocket">—</span></div>
+<div class="vatrow" style="border-top:1px solid var(--line)"><span>TVA à garder de côté (reste à payer)</span><span class="amount" id="pVatSide">—</span></div>
+<div class="vatrow result"><span>Total à laisser sur le compte (TVA + impôt)</span><span id="pReserve">—</span></div>
+<div class="note">Estimation pour te repérer, pas une déclaration. Le taux d'impôt est un point de départ (l'impôt des indépendants est progressif) : à ajuster avec ton comptable. Les achats de matériel durables, qui s'amortissent, ne sont pas traités ici. Les cotisations sont déduites de ton bénéfice, comme le fait l'impôt.</div>
+</section>
+
+<section class="panel">
+<div class="ph">Pour ton comptable</div>
+<div class="note" style="padding-top:16px">Le fichier contient le récapitulatif du trimestre et le détail des paiements du salon, sans noms de clientes. Les écarts de quelques centimes sont possibles entre le détail (arrondi ligne par ligne) et le total.</div>
+<div class="actions"><button id="csv" class="btn" type="button">Télécharger le fichier (Excel)</button><button id="print" class="btn light" type="button">Imprimer / PDF</button></div>
+</section>
+</main>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://zlmwytycgopowalfrjwf.supabase.co",
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_oN_GBtiyokchMsnKNLu-1A_Cz_dtDrG",
+db=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=s=>document.querySelector(s);
+const TZ="Europe/Brussels",VAT=0.21;
+const euro=new Intl.NumberFormat("fr-BE",{style:"currency",currency:"EUR"});
+const methodLabels={card:"Carte (SumUp)",qr:"QR code",cash:"Espèces",bank_transfer:"Virement",other:"Autre"};
+const monthNames=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+let current={start:null,end:null,key:"",payments:[],others:[]};
+
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hidden"),2600)}
+/* ---------- dates à l'heure de Bruxelles ---------- */
+function tzOffsetMs(date){
+  const p=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(date),v={};
+  p.forEach(x=>{if(x.type!=="literal")v[x.type]=+x.value});
+  return Date.UTC(v.year,v.month-1,v.day,v.hour,v.minute,v.second)-Math.floor(date.getTime()/1000)*1000;
+}
+function brusselsMidnight(y,m,d){const guess=Date.UTC(y,m,d);return new Date(guess-tzOffsetMs(new Date(guess)))}
+function monthKey(date){
+  const p=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit"}).formatToParts(date),v={};
+  p.forEach(x=>{if(x.type!=="literal")v[x.type]=x.value});return v.year+"-"+v.month;
+}
+const dayFmt=new Intl.DateTimeFormat("fr-BE",{timeZone:TZ,day:"2-digit",month:"2-digit",year:"numeric"});
+const dayTimeFmt=new Intl.DateTimeFormat("fr-BE",{timeZone:TZ,day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function quarterOf(y,q){return {y,q,start:brusselsMidnight(y,(q-1)*3,1),end:brusselsMidnight(y,q*3,1),startKey:`${y}-${String((q-1)*3+1).padStart(2,"0")}-01`,label:`T${q} ${y} · ${monthNames[(q-1)*3]} à ${monthNames[q*3-1]}`}}
+function nowBrusselsParts(){const k=monthKey(new Date()).split("-");return {y:+k[0],m:+k[1]}}
+
+/* ---------- calculs ---------- */
+const signed=p=>p.payment_type==="refund"?-p.amount_cents:p.amount_cents;
+const htFromTtc=c=>Math.round(c/(1+VAT));
+function parseEuro(v){const n=parseFloat(String(v||"").replace(/\s/g,"").replace("€","").replace(",","."));return Number.isFinite(n)?Math.round(n*100):0}
+const toInput=c=>c?(c/100).toFixed(2).replace(".",","):"";
+const csvNum=c=>(c/100).toFixed(2).replace(".",",");
+
+async function protect(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session){location.replace("./");return false}
+  const {data,error}=await db.rpc("is_admin");
+  if(error||data!==true){location.replace("./");return false}
+  $("#loading").style.display="none";return true;
+}
+
+async function fetchAllPayments(startISO,endISO){
+  const rows=[];let from=0;const size=1000;
+  for(;;){
+    const {data,error}=await db.from("payments")
+      .select("id,appointment_id,amount_cents,payment_method,payment_type,paid_at,appointments(service_name_snapshot)")
+      .gte("paid_at",startISO).lt("paid_at",endISO).order("paid_at",{ascending:true}).range(from,from+size-1);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if(!data||data.length<size)break;
+    from+=size;
+  }
+  return rows;
+}
+
+async function load(){
+  const [y,q]=$("#quarter").value.split("-").map(Number);
+  const Q=quarterOf(y,q);current.Q=Q;
+  $("#range").textContent=`Du ${dayFmt.format(Q.start)} au ${dayFmt.format(new Date(Q.end.getTime()-1000))}. Montants TVA comprise sauf indication contraire.`;
+  try{
+    const [pays,oth,vat]=await Promise.all([
+      fetchAllPayments(Q.start.toISOString(),Q.end.toISOString()),
+      db.from("quarter_other_income").select("*").eq("quarter_start",Q.startKey).order("created_at",{ascending:true}),
+      db.from("quarter_vat_inputs").select("*").eq("quarter_start",Q.startKey).maybeSingle()
+    ]);
+    if(oth.error)throw oth.error;if(vat.error)throw vat.error;
+    current.payments=pays;current.others=oth.data||[];current.vat=vat.data||{};
+    const fin=await db.from("quarter_finance_inputs").select("*").eq("quarter_start",Q.startKey).maybeSingle();
+    current.finOk=!fin.error;current.fin=(fin.data)||{};
+    if(fin.error)console.warn("quarter_finance_inputs absente",fin.error);
+  }catch(e){console.error(e);alert("Impossible de charger le trimestre. Les tables nécessaires sont-elles créées (fichier SQL) ?");return}
+  render();
+}
+
+function render(){
+  const Q=current.Q,ps=current.payments;
+  const ttc=ps.reduce((s,p)=>s+signed(p),0),ht=htFromTtc(ttc),vat=ttc-ht;
+  $("#sTtc").textContent=euro.format(ttc/100);$("#sHt").textContent=euro.format(ht/100);$("#sVat").textContent=euro.format(vat/100);
+
+  // par mois
+  const months=[];for(let i=0;i<3;i++){const m=(Q.q-1)*3+i;months.push({key:`${Q.y}-${String(m+1).padStart(2,"0")}`,name:monthNames[m],ttc:0})}
+  ps.forEach(p=>{const m=months.find(x=>x.key===monthKey(new Date(p.paid_at)));if(m)m.ttc+=signed(p)});
+  $("#byMonth").innerHTML=months.map(m=>{const h=htFromTtc(m.ttc);return `<div class="row"><div><div style="text-transform:capitalize">${m.name}</div><div class="rm">Hors TVA ${euro.format(h/100)} · TVA ${euro.format((m.ttc-h)/100)}</div></div><div class="amount">${euro.format(m.ttc/100)}</div></div>`}).join("")
+    +`<div class="row total"><span>Trimestre</span><span class="amount">${euro.format(ttc/100)}</span></div>`;
+
+  // par moyen
+  const by={};ps.forEach(p=>by[p.payment_method]=(by[p.payment_method]||0)+signed(p));
+  const entries=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $("#byMethod").innerHTML=entries.length?entries.map(([m,v])=>`<div class="row"><span>${esc(methodLabels[m]||m)}</span><span class="amount">${euro.format(v/100)}</span></div>`).join(""):'<div class="empty">Aucun paiement sur ce trimestre.</div>';
+
+  // autres activités
+  const oth=current.others;
+  $("#others").innerHTML=oth.length?oth.map(o=>`<div class="row"><div><div>${esc(o.activity)}</div><div class="rm">Hors TVA ${euro.format(o.amount_ht_cents/100)} · TVA ${euro.format(o.vat_cents/100)}</div></div><div style="display:flex;gap:12px;align-items:center"><span class="amount">${euro.format((o.amount_ht_cents+o.vat_cents)/100)}</span><button class="btn small del no-print" type="button" data-del="${esc(o.id)}">Supprimer</button></div></div>`).join("")
+    +`<div class="row total"><span>Total autres activités</span><span class="amount">${euro.format(oth.reduce((s,o)=>s+o.amount_ht_cents+o.vat_cents,0)/100)}</span></div>`
+    :'<div class="empty">Rien d\'ajouté pour ce trimestre.</div>';
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>delOther(b.dataset.del));
+
+  // TVA
+  const vOth=oth.reduce((s,o)=>s+o.vat_cents,0);
+  $("#vSalon").textContent=euro.format(vat/100);$("#vOthers").textContent=euro.format(vOth/100);
+  $("#pExp").value=toInput(current.fin?.expenses_ht_cents||0);
+  $("#pSoc").value=toInput(current.fin?.social_contrib_cents??92000);
+  $("#pRate").value=String(current.fin?.tax_rate_pct??25).replace(".",",");
+  $("#vDed").value=toInput(current.vat.deductible_vat_cents||0);$("#vAdv").value=toInput(current.vat.advances_paid_cents||0);
+  updateVat();
+}
+function updateVat(){
+  const ps=current.payments,ttc=ps.reduce((s,p)=>s+signed(p),0),vat=ttc-htFromTtc(ttc),vOth=current.others.reduce((s,o)=>s+o.vat_cents,0);
+  const ded=parseEuro($("#vDed").value),adv=parseEuro($("#vAdv").value);
+  const due=vat+vOth-ded;
+  $("#vDue").textContent=euro.format(due/100);
+  const bal=due-adv;
+  $("#vBalance").textContent=(bal<0?"À récupérer · ":"")+euro.format(Math.abs(bal)/100);
+  updatePocket(bal);
+}
+function pocketFigures(bal){
+  const ps=current.payments,ttc=ps.reduce((s,p)=>s+signed(p),0),ht=htFromTtc(ttc);
+  const ca=ht+current.others.reduce((s,o)=>s+o.amount_ht_cents,0);
+  const exp=parseEuro($("#pExp").value),soc=parseEuro($("#pSoc").value);
+  const rate=Math.max(0,Math.min(100,parseFloat(String($("#pRate").value).replace(",","."))||0));
+  const profit=ca-exp-soc,tax=Math.round(Math.max(0,profit)*rate/100),pocket=profit-tax;
+  return {ca,exp,soc,rate,profit,tax,pocket,vatSide:Math.max(0,bal)};
+}
+function updatePocket(bal){
+  if(bal===undefined){const ps=current.payments,ttc=ps.reduce((s,p)=>s+signed(p),0),vat=ttc-htFromTtc(ttc),vOth=current.others.reduce((s,o)=>s+o.vat_cents,0);bal=vat+vOth-parseEuro($("#vDed").value)-parseEuro($("#vAdv").value)}
+  const f=pocketFigures(bal);
+  $("#pCa").textContent=euro.format(f.ca/100);
+  $("#pProfit").textContent=euro.format(f.profit/100);
+  $("#pTax").textContent=euro.format(f.tax/100);
+  $("#pPocket").textContent=euro.format(f.pocket/100);
+  $("#sPocket").textContent=euro.format(f.pocket/100);
+  $("#pVatSide").textContent=bal<0?"Rien (à récupérer : "+euro.format(-bal/100)+")":euro.format(f.vatSide/100);
+  $("#pReserve").textContent=euro.format((f.vatSide+f.tax)/100);
+}
+async function saveFin(){
+  const f=pocketFigures(0);
+  const row={quarter_start:current.Q.startKey,expenses_ht_cents:f.exp,social_contrib_cents:f.soc,tax_rate_pct:f.rate,updated_at:new Date().toISOString()};
+  const {error}=await db.from("quarter_finance_inputs").upsert(row,{onConflict:"quarter_start"});
+  if(error){console.error(error);toast("Impossible d'enregistrer (SQL poche.sql lancé ?)");return}
+  current.fin=row;toast("Enregistré ✓");
+}
+["#pExp","#pSoc","#pRate"].forEach(id=>{$(id).addEventListener("input",()=>updatePocket());$(id).addEventListener("change",saveFin)});
+async function saveVat(){
+  const row={quarter_start:current.Q.startKey,deductible_vat_cents:parseEuro($("#vDed").value),advances_paid_cents:parseEuro($("#vAdv").value),updated_at:new Date().toISOString()};
+  const {error}=await db.from("quarter_vat_inputs").upsert(row,{onConflict:"quarter_start"});
+  if(error){console.error(error);toast("Impossible d'enregistrer");return}
+  current.vat=row;updateVat();toast("Enregistré ✓");
+}
+$("#vDed").addEventListener("change",saveVat);$("#vAdv").addEventListener("change",saveVat);
+$("#vDed").addEventListener("input",updateVat);$("#vAdv").addEventListener("input",updateVat);
+
+/* ---------- autres activités ---------- */
+let vatEdited=false;
+$("#oVat").addEventListener("input",()=>{vatEdited=true});
+$("#oHt").addEventListener("input",()=>{if(!vatEdited)$("#oVat").value=toInput(Math.round(parseEuro($("#oHt").value)*VAT))});
+$("#otherForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const act=$("#oAct").value.trim(),ht=parseEuro($("#oHt").value),vat=parseEuro($("#oVat").value);
+  if(!act||!ht)return;
+  const {error}=await db.from("quarter_other_income").insert({quarter_start:current.Q.startKey,activity:act,amount_ht_cents:ht,vat_cents:vat});
+  if(error){console.error(error);toast("Impossible d'ajouter");return}
+  $("#otherForm").reset();vatEdited=false;toast("Ajouté ✓");await load();
+});
+async function delOther(id){
+  if(!confirm("Supprimer cette ligne ?"))return;
+  const {error}=await db.from("quarter_other_income").delete().eq("id",id);
+  if(error){console.error(error);toast("Impossible de supprimer");return}
+  await load();
+}
+
+/* ---------- export ---------- */
+function csvCell(v){const s=String(v??"");return /[;"\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s}
+function downloadCsv(){
+  const Q=current.Q,ps=current.payments,ttc=ps.reduce((s,p)=>s+signed(p),0),ht=htFromTtc(ttc),vat=ttc-ht;
+  const oth=current.others,othHt=oth.reduce((s,o)=>s+o.amount_ht_cents,0),othVat=oth.reduce((s,o)=>s+o.vat_cents,0);
+  const ded=current.vat.deductible_vat_cents||0,adv=current.vat.advances_paid_cents||0;
+  const L=[];
+  L.push(["Thab's Lab — récapitulatif trimestriel"]);L.push([Q.label]);L.push([]);
+  L.push(["SALON — recettes du trimestre (TVA 21 %)"]);
+  L.push(["","TVA comprise","Hors TVA","TVA"]);
+  L.push(["Total",csvNum(ttc),csvNum(ht),csvNum(vat)]);
+  const by={};ps.forEach(p=>by[p.payment_method]=(by[p.payment_method]||0)+signed(p));
+  Object.entries(by).forEach(([m,v])=>L.push([methodLabels[m]||m,csvNum(v),"",""]));
+  L.push([]);L.push(["AUTRES ACTIVITÉS (saisies)"]);L.push(["Activité","Hors TVA","TVA","Total"]);
+  oth.forEach(o=>L.push([o.activity,csvNum(o.amount_ht_cents),csvNum(o.vat_cents),csvNum(o.amount_ht_cents+o.vat_cents)]));
+  L.push(["Total autres",csvNum(othHt),csvNum(othVat),csvNum(othHt+othVat)]);
+  L.push([]);L.push(["TVA (estimation indicative)"]);
+  L.push(["TVA collectée salon",csvNum(vat)]);L.push(["TVA collectée autres activités",csvNum(othVat)]);
+  L.push(["TVA déductible",csvNum(ded)]);L.push(["TVA due",csvNum(vat+othVat-ded)]);
+  L.push(["Acomptes versés",csvNum(adv)]);L.push(["Reste à payer",csvNum(vat+othVat-ded-adv)]);
+  {const f=pocketFigures(vat+othVat-ded-adv);
+  L.push([]);L.push(["CE QU'IL TE RESTE (estimation)"]);
+  L.push(["Chiffre d'affaires hors TVA",csvNum(f.ca)]);L.push(["Dépenses hors TVA",csvNum(f.exp)]);L.push(["Cotisations sociales",csvNum(f.soc)]);
+  L.push(["Bénéfice avant impôt",csvNum(f.profit)]);L.push(["Impôt mis de côté ("+String(f.rate).replace(".",",")+" %)",csvNum(f.tax)]);L.push(["En poche",csvNum(f.pocket)]);}
+  L.push([]);L.push(["DÉTAIL DES PAIEMENTS DU SALON"]);
+  L.push(["Date","Prestation","Moyen","Type","TVA comprise","Hors TVA","TVA"]);
+  ps.forEach(p=>{const t=signed(p),h=htFromTtc(t);L.push([dayTimeFmt.format(new Date(p.paid_at)),p.appointments?.service_name_snapshot||"",methodLabels[p.payment_method]||p.payment_method,p.payment_type==="refund"?"Remboursement":"Paiement",csvNum(t),csvNum(h),csvNum(t-h)])});
+  const text="﻿"+L.map(r=>r.map(csvCell).join(";")).join("\r\n");
+  const blob=new Blob([text],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`thabslab-trimestre-${Q.y}-T${Q.q}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$("#csv").onclick=downloadCsv;$("#print").onclick=()=>window.print();
+
+/* ---------- démarrage ---------- */
+function fillQuarters(){
+  const n=nowBrusselsParts(),curQ=Math.floor((n.m-1)/3)+1;let html="";
+  for(let y=n.y,q=curQ,i=0;i<8;i++){
+    if(y<2026)break;
+    html+=`<option value="${y}-${q}">${quarterOf(y,q).label}</option>`;
+    q--;if(q===0){q=4;y--}
+  }
+  $("#quarter").innerHTML=html;
+}
+$("#quarter").onchange=load;
+$("#logout").onclick=async()=>{await db.auth.signOut();location.replace("./")};
+(async()=>{if(await protect()){fillQuarters();await load()}})();
+</script>
+<script src="./admin-nav.js"></script>
+</body>
+</html>
