@@ -9,7 +9,7 @@
   var page = (location.pathname.split("/").pop() || "dashboard.html").toLowerCase();
   if (page === "" || page === "index.html") return; // pas sur la page de connexion
 
-  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "trimestre.html", "croquis.html"];
+  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "trimestre.html", "contenus.html", "croquis.html"];
 
   var icons = {
     today:   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
@@ -48,6 +48,18 @@
       t.href = "./trimestre.html"; t.textContent = "Mon trimestre";
       var fin = sideNav2.querySelector('a[href$="finances.html"]');
       if (fin && fin.nextSibling) sideNav2.insertBefore(t, fin.nextSibling); else sideNav2.appendChild(t);
+    }
+  } catch (e) {}
+
+  // Ordinateur / tablette : ajoute « Contenus » dans le menu latéral (après Mon trimestre ou Finances)
+  try {
+    var sideNav3 = document.querySelector(".sidebar .nav");
+    if (sideNav3 && !sideNav3.querySelector('a[href$="contenus.html"]')) {
+      var c = document.createElement("a");
+      c.className = "nav-item" + (page === "contenus.html" ? " active" : "");
+      c.href = "./contenus.html"; c.textContent = "Contenus";
+      var tri = sideNav3.querySelector('a[href$="trimestre.html"]') || sideNav3.querySelector('a[href$="finances.html"]');
+      if (tri && tri.nextSibling) sideNav3.insertBefore(c, tri.nextSibling); else sideNav3.appendChild(c);
     }
   } catch (e) {}
 
@@ -115,7 +127,8 @@
     ["croquis.html", "Croquis"],
     ["horaires.html", "Horaires"],
     ["finances.html", "Finances"],
-    ["trimestre.html", "Mon trimestre"]
+    ["trimestre.html", "Mon trimestre"],
+    ["contenus.html", "Contenus"]
   ];
   sheet.innerHTML = '<div class="tl-grab"></div>' + items.map(function (i) {
     return '<a href="./' + i[0] + '"' + (page === i[0] ? ' class="on"' : "") + ">" + i[1] + "</a>";
