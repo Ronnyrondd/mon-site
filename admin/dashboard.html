@@ -245,6 +245,10 @@ h1{margin:0;font-family:"Playfair Display",serif;font-size:clamp(34px,3.6vw,48px
   <article class="mini"><div id="no-show-count" class="mini-value">—</div><div class="mini-label">No-show</div></article>
 </section>
 <div id="lost-note" class="lost-note" hidden></div>
+<section class="bottom-grid" id="nophoto-section" hidden>
+  <article class="panel" style="grid-column:1/-1"><div class="panel-header"><h2 class="panel-title">Poses sans photo</h2><span id="nophoto-count" class="panel-subtitle"></span></div><div id="nophoto-list"></div></article>
+</section>
+
 <section class="bottom-grid" id="waitlist-section" hidden>
   <article class="panel" style="grid-column:1/-1"><div class="panel-header"><h2 class="panel-title">Liste d'attente</h2><span id="waitlist-count" class="panel-subtitle"></span></div><div id="waitlist" class="ranking"></div></article>
 </section>
@@ -566,7 +570,26 @@ $("logout").addEventListener("click",async()=>{await supabaseClient.auth.signOut
 $("refresh").addEventListener("click",()=>loadDashboard());
 
 let loading=false;
-async function safeReload(){if(loading)return;loading=true;try{await loadDashboard()}catch(e){console.error(e)}finally{loading=false}}
+async function loadNoPhoto(){
+  try{
+    const since=new Date(Date.now()-45*86400000).toISOString();
+    const {data:appts,error}=await supabaseClient.from("appointments").select("id,starts_at,service_name_snapshot,clients(first_name,last_name)").eq("status","completed").gte("starts_at",since).order("starts_at",{ascending:false}).limit(80);
+    if(error)throw error;
+    const ids=(appts||[]).map(x=>x.id);
+    if(!ids.length){$("nophoto-section").hidden=true;return}
+    const {data:media,error:me}=await supabaseClient.from("appointment_media").select("appointment_id").in("appointment_id",ids).eq("media_type","result");
+    if(me)throw me;
+    const has=new Set((media||[]).map(m=>m.appointment_id));
+    const missing=(appts||[]).filter(x=>!has.has(x.id));
+    if(!missing.length){$("nophoto-section").hidden=true;return}
+    $("nophoto-section").hidden=false;
+    $("nophoto-count").textContent=`${missing.length} pose${missing.length>1?"s":""} · 45 derniers jours`;
+    $("nophoto-list").innerHTML=missing.slice(0,5).map(x=>{const d=new Date(x.starts_at);
+      return `<a class="close-row" href="./agenda.html?open=${x.id}"><div><div class="close-name">${escapeHtml(clientName(x.clients))}</div><div class="close-sub">${escapeHtml(x.service_name_snapshot)} · ${escapeHtml(capitalize(shortDateFormatter.format(d)))}</div></div><span class="close-go">📷</span></a>`}).join("")
+      +(missing.length>5?`<div class="empty" style="padding:12px 22px;font-size:11px">+ ${missing.length-5} autre${missing.length-5>1?"s":""}</div>`:"");
+  }catch(e){console.warn("Poses sans photo : non chargé",e);$("nophoto-section").hidden=true}
+}
+async function safeReload(){if(loading)return;loading=true;try{await loadDashboard();await loadNoPhoto()}catch(e){console.error(e)}finally{loading=false}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-data.loadedAt>60000)safeReload()});
 window.addEventListener("focus",()=>{if(Date.now()-data.loadedAt>60000)safeReload()});
 setInterval(()=>{if(document.visibilityState!=="visible")return;if(Date.now()-data.loadedAt>300000)safeReload();else renderLive()},30000);
