@@ -233,6 +233,8 @@
     .late-box .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     .late-box input[type=number] { width:70px; border-radius:8px; border:0; padding:6px; }
     .late-btn { border:0; border-radius:10px; padding:10px 14px; font:inherit; font-size:13px; cursor:pointer; background:#fff; color:var(--ink); text-decoration:none; }
+    .appointment-nophoto{position:absolute;right:5px;top:3px;font-size:12px;line-height:1;opacity:.9}
+    .pose-hint{font-size:12px;color:var(--warn,#9a4b1f);margin:6px 0 0}
     .modal-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:22px; }
     .action-button {
       border:1px solid var(--line); border-radius:100px; padding:11px 15px;
@@ -580,6 +582,7 @@
       }
       appointments=data || [];
       chronoReconcile(appointments);
+      await refreshPoseFlags();
       try{
         const [ex,wk]=await Promise.all([
           supabaseClient.from("schedule_exceptions").select("starts_at,ends_at,exception_type,label").lt("starts_at",end.toISOString()).gt("ends_at",start.toISOString()),
@@ -706,6 +709,7 @@
             <div class="appointment-client">${escapeHtml(client)}</div>
             <div class="appointment-service">${escapeHtml(a.service_name_snapshot)}</div>
             <div class="appointment-price">${euro.format((a.expected_price_cents||0)/100)}</div>
+            ${noPhotoIds.has(a.id)?'<div class="appointment-nophoto" title="Pas de photo de la pose">📷</div>':""}
           </div>`;
         }).join("");
 
@@ -1005,6 +1009,90 @@
       await draw(true);
     }
 
+    /* ---- Photo de la pose (appointment_media, type « result ») ---- */
+    const noPhotoIds=new Set();
+    const POSE_MAX=5,POSE_ALLOWED=["image/jpeg","image/png","image/webp","image/heic","image/heif"];
+    async function refreshPoseFlags(){
+      noPhotoIds.clear();
+      try{
+        const done=appointments.filter(x=>x.status==="completed").map(x=>x.id);
+        if(!done.length)return;
+        const {data,error}=await supabaseClient.from("appointment_media").select("appointment_id").in("appointment_id",done).eq("media_type","result");
+        if(error)throw error;
+        const has=new Set((data||[]).map(r=>r.appointment_id));
+        done.forEach(id=>{if(!has.has(id))noPhotoIds.add(id)});
+      }catch(e){console.warn("Photos de pose : état non chargé",e)}
+    }
+    function poseBox(a){
+      if(a.status!=="completed")return "";
+      return `<div class="chrono-box" id="pose-box"><div class="chrono-sub" style="margin:0 0 8px;opacity:1;font-weight:600">Photo de la pose</div>
+        <div id="pose-thumbs" class="prep-media-empty">Chargement…</div>
+        <label class="action-button primary" style="display:inline-block;margin-top:10px;cursor:pointer">📷 Ajouter une photo<input id="pose-file" type="file" accept="image/*" multiple hidden></label>
+        <div id="pose-msg" class="form-message"></div></div>`;
+    }
+    async function poseToBitmap(file){
+      try{return await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){}
+      try{return await createImageBitmap(file)}catch(e){}
+      return await new Promise((ok,ko)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("decode"))};i.src=u});
+    }
+    async function preparePoseImage(file){
+      try{
+        const bmp=await poseToBitmap(file),w=bmp.width||bmp.naturalWidth,h=bmp.height||bmp.naturalHeight;
+        const k=Math.min(1,1600/Math.max(w,h)),c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+        c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);if(bmp.close)bmp.close();
+        const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.86));
+        if(blob)return blob;
+      }catch(e){console.warn("Réduction impossible, envoi du fichier d’origine",e)}
+      if(!POSE_ALLOWED.includes(file.type))throw new Error("Format non accepté : JPG, PNG, WEBP, HEIC ou HEIF.");
+      if(file.size>5*1024*1024)throw new Error("Une photo dépasse 5 Mo.");
+      return file;
+    }
+    async function loadPosePhotos(a){
+      const box=document.getElementById("pose-thumbs");if(!box)return 0;
+      const {data,error}=await supabaseClient.from("appointment_media").select("id,storage_path,display_order,created_at").eq("appointment_id",a.id).eq("media_type","result").order("display_order",{ascending:true}).order("created_at",{ascending:true});
+      if(error){console.error(error);box.textContent="Impossible de charger les photos.";return 0}
+      const cards=[];
+      for(const item of data||[]){
+        const {data:sg,error:se}=await supabaseClient.storage.from("appointment-media").createSignedUrl(item.storage_path,3600);
+        if(!se&&sg?.signedUrl)cards.push(`<button class="prep-media-card" type="button" data-pose-url="${escapeHtml(sg.signedUrl)}"><img src="${escapeHtml(sg.signedUrl)}" alt="Photo de la pose" loading="lazy"></button>`);
+      }
+      if(!cards.length){
+        box.className="prep-media-empty";box.textContent="Pas encore de photo pour cette pose.";
+        const m=document.getElementById("pose-msg");if(m&&!m.textContent){m.textContent="Pense à la photo de la pose ✨";m.className="pose-hint"}
+        return 0;
+      }
+      box.className="prep-media-grid";box.innerHTML=cards.join("");
+      box.querySelectorAll("[data-pose-url]").forEach(b=>b.addEventListener("click",()=>openInspirationLightbox(b.dataset.poseUrl)));
+      return cards.length;
+    }
+    async function initPoseBox(a){
+      await loadPosePhotos(a);
+      const input=document.getElementById("pose-file");if(!input)return;
+      input.addEventListener("change",async()=>{
+        const files=[...(input.files||[])];if(!files.length)return;
+        const msg=document.getElementById("pose-msg");msg.className="form-message";msg.textContent="Envoi en cours…";
+        try{
+          const {data:ex}=await supabaseClient.from("appointment_media").select("id").eq("appointment_id",a.id).eq("media_type","result");
+          let count=(ex||[]).length;
+          if(count+files.length>POSE_MAX)throw new Error(`Maximum ${POSE_MAX} photos par pose.`);
+          for(const file of files){
+            const blob=await preparePoseImage(file);
+            const ext=blob.type==="image/jpeg"?"jpg":(blob.type.split("/")[1]||"jpg");
+            const path=`${a.id}/result/${crypto.randomUUID()}.${ext}`;
+            const {error:up}=await supabaseClient.storage.from("appointment-media").upload(path,blob,{contentType:blob.type||"image/jpeg",upsert:false});
+            if(up)throw up;
+            const {error:ins}=await supabaseClient.from("appointment_media").insert({appointment_id:a.id,media_type:"result",storage_path:path,uploaded_by:"admin",display_order:count});
+            if(ins){await supabaseClient.storage.from("appointment-media").remove([path]);throw ins}
+            count++;
+          }
+          noPhotoIds.delete(a.id);msg.textContent="Photo ajoutée ✓";
+          await loadPosePhotos(a);render();
+        }catch(e){console.error(e);msg.className="form-message error-message";msg.textContent=e?.message||"Erreur lors de l’envoi."}
+        finally{input.value=""}
+      });
+    }
+
     function nextAppointmentAfter(a){
       const day=d=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Brussels"}).format(new Date(d));
       return appointments.filter(x=>x.id!==a.id&&["pending","confirmed"].includes(x.status)&&new Date(x.starts_at)>new Date(a.starts_at)&&day(x.starts_at)===day(a.starts_at))
@@ -1097,6 +1185,7 @@
 
       document.getElementById("modal-content").innerHTML=`
         ${chronoBox(a)}
+        ${poseBox(a)}
         <div class="detail"><span>Cliente</span><strong>${escapeHtml(client)}</strong></div>
         <div class="detail"><span>Date</span><strong>${capitalize(fullDate.format(new Date(a.starts_at)))}</strong></div>
         <div class="detail"><span>Heure</span><strong>${timeFormat.format(new Date(a.starts_at))} – ${timeFormat.format(new Date(a.ends_at))}</strong></div>
@@ -1128,6 +1217,7 @@
 
       document.getElementById("modal-backdrop").classList.add("open");
       loadAppointmentPreparation(a);
+      if(a.status==="completed")initPoseBox(a);
     }
 
     async function deleteAppointmentError(a){
@@ -1822,6 +1912,7 @@
       }catch(e){console.warn(e)}
       chronoClear(a.id);
       closeModal();await loadAppointments();
+      const fresh=appointments.find(x=>x.id===a.id);if(fresh)openAppointment(fresh);
     }
 
     async function showPostCompletionStockForm(a){
