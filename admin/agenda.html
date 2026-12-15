@@ -1792,6 +1792,71 @@
       const planned=new Date(a.ends_at).getTime(),now=Date.now();
       return (now-planned<2*3600e3&&now-planned>-30*60e3)?now:planned;
     }
+    /* ---- QR de paiement (virement SEPA, norme EPC) ---- */
+    function ibanOk(v){
+      const i=String(v||"").replace(/\s+/g,"").toUpperCase();
+      if(!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/.test(i))return false;
+      const r=i.slice(4)+i.slice(0,4);let rem=0;
+      for(const ch of r){const d=/[0-9]/.test(ch)?ch:String(ch.charCodeAt(0)-55);for(const c of d)rem=(rem*10+Number(c))%97}
+      return rem===1;
+    }
+    const asciiFold=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g," ").replace(/\s+/g," ").trim();
+    async function loadPaySettings(){
+      const {data,error}=await supabaseClient.from("payment_settings").select("key,value");
+      if(error)throw error;
+      const o={};(data||[]).forEach(r=>o[r.key]=r.value);return o;
+    }
+    function epcPayload(iban,name,amount,ref){
+      return ["BCD","002","1","SCT","",asciiFold(name).slice(0,70),iban.replace(/\s+/g,"").toUpperCase(),"EUR"+Number(amount).toFixed(2),"","",asciiFold(ref).slice(0,140)].join("\n");
+    }
+    function qrSvg(text){
+      const m=window.makeQR(text),n=m.length,q=4,sz=n+q*2;let d="";
+      for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(m[r][c])d+=`M${c+q} ${r+q}h1v1h-1z`;
+      return `<svg viewBox="0 0 ${sz} ${sz}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" style="width:100%;height:auto;display:block"><rect width="${sz}" height="${sz}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+    }
+    async function showPayQr(a,amount,onReceived){
+      document.getElementById("pay-qr-overlay")?.remove();
+      const ov=document.createElement("div");ov.id="pay-qr-overlay";
+      ov.style.cssText="position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:auto;font-family:inherit;color:#1c1c1a";
+      document.body.appendChild(ov);
+      const close=()=>ov.remove();
+      let st;try{st=await loadPaySettings()}catch(e){console.error(e);ov.innerHTML=`<p style="max-width:340px;text-align:center">Impossible de charger les réglages de paiement. Le fichier <b>qr-paiement.sql</b> a-t-il été exécuté ?</p><button class="action-button" id="pq-close" style="margin-top:16px">Fermer</button>`;ov.querySelector("#pq-close").onclick=close;return}
+      const draw=()=>{
+        const name=st.pay_name||"",iban=st.pay_iban||"";
+        const who=a.clients?`${a.clients.first_name||""} ${a.clients.last_name||""}`.trim():"";
+        const ref=`Thab's Lab ${who}`.trim();
+        const svg=qrSvg(epcPayload(iban,name,amount,ref));
+        ov.innerHTML=`<div style="width:min(78vw,420px)">${svg}</div>
+          <div style="font-size:34px;font-weight:700;margin-top:14px">${euro.format(amount)}</div>
+          <div style="font-size:13px;color:#6b6b66;margin-top:4px;text-align:center">Scanne avec ton appli bancaire · virement instantané</div>
+          <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:center">
+            <button class="action-button primary" id="pq-ok" type="button">✓ Paiement reçu</button>
+            <button class="action-button" id="pq-close" type="button">Fermer</button>
+            <button class="action-button" id="pq-edit" type="button">⚙ IBAN</button></div>`;
+        ov.querySelector("#pq-close").onclick=close;
+        ov.querySelector("#pq-ok").onclick=()=>{close();onReceived&&onReceived()};
+        ov.querySelector("#pq-edit").onclick=setup;
+      };
+      const setup=()=>{
+        ov.innerHTML=`<div style="width:min(92vw,380px)"><h3 style="margin:0 0 6px;font-size:20px">Mon IBAN pour le QR</h3>
+          <p style="font-size:13px;color:#6b6b66;margin:0 0 14px">Enregistré une seule fois, visible par toi seule dans ton espace admin. Il apparaît dans le QR, comme sur une facture.</p>
+          <label style="font-size:12px">Nom du bénéficiaire</label><input id="pq-name" class="form-input" style="width:100%;margin:4px 0 12px" value="${escapeHtml(st.pay_name||"")}">
+          <label style="font-size:12px">IBAN</label><input id="pq-iban" class="form-input" style="width:100%;margin:4px 0 12px" value="${escapeHtml(st.pay_iban||"")}" autocomplete="off">
+          <div id="pq-msg" class="form-message"></div>
+          <div style="display:flex;gap:10px;margin-top:10px"><button class="action-button primary" id="pq-save" type="button">Enregistrer</button><button class="action-button" id="pq-cancel" type="button">Annuler</button></div></div>`;
+        ov.querySelector("#pq-cancel").onclick=()=>(st.pay_iban&&ibanOk(st.pay_iban))?draw():close();
+        ov.querySelector("#pq-save").onclick=async()=>{
+          const name=ov.querySelector("#pq-name").value.trim(),iban=ov.querySelector("#pq-iban").value.replace(/\s+/g,"").toUpperCase(),msg=ov.querySelector("#pq-msg");
+          if(!name){msg.className="form-message error-message";msg.textContent="Indique le nom du bénéficiaire.";return}
+          if(!ibanOk(iban)){msg.className="form-message error-message";msg.textContent="Cet IBAN ne semble pas valide, vérifie-le.";return}
+          const {error}=await supabaseClient.from("payment_settings").upsert([{key:"pay_name",value:name},{key:"pay_iban",value:iban}],{onConflict:"key"});
+          if(error){msg.className="form-message error-message";msg.textContent="Enregistrement impossible : "+(error.message||"erreur");return}
+          st.pay_name=name;st.pay_iban=iban;draw();
+        };
+      };
+      (st.pay_iban&&ibanOk(st.pay_iban)&&st.pay_name)?draw():setup();
+    }
+
     async function showCompleteForm(a){
       completionExtraStock=[];
       const area=document.getElementById("appointment-action-area");
@@ -1819,6 +1884,8 @@
             </div>
           </div>
 
+          <button class="action-button" type="button" id="show-pay-qr" style="margin:2px 0 14px">📱 Afficher le QR de paiement</button>
+
           <div class="stock-complete-box">
             <h4 class="stock-complete-title">Consommation de stock</h4>
             <div class="stock-complete-help">Les produits automatiques sont préremplis. Coche seulement les produits ponctuels réellement utilisés, ou recherche un autre article du stock.</div>
@@ -1833,6 +1900,12 @@
           <div id="complete-message" class="form-message">Le montant est prérempli avec le prix prévu, mais tu peux le corriger.</div>
           <button id="confirm-complete" class="action-button primary" type="button">Valider le paiement et terminer</button>
         </div>`;
+
+      document.getElementById("show-pay-qr").addEventListener("click",()=>{
+        const amt=parseFloat(String(document.getElementById("paid-amount").value).replace(",","."));
+        if(!(amt>0)){const m=document.getElementById("complete-message");m.className="form-message error-message";m.textContent="Indique d’abord le montant à payer.";return}
+        showPayQr(a,amt,()=>{const sel=document.getElementById("payment-method");if(sel)sel.value="qr";const m=document.getElementById("complete-message");m.className="form-message";m.textContent="Paiement par QR noté. Clique sur « Valider le paiement et terminer »."});
+      });
 
       const stockTarget=document.getElementById("complete-stock-list");
       try{
@@ -2193,6 +2266,7 @@
     });
 
 </script>
+<script src="./qr-lib.js"></script>
 <script src="./admin-nav.js"></script>
 </body>
 </html>
