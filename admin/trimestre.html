@@ -40,6 +40,12 @@ select,input{font:inherit;color:var(--ink)}select{padding:11px 15px;border:1px s
 @media(max-width:900px){.stats{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr 1fr}.form button{grid-column:1/-1}}
 @media(max-width:760px){.app{display:block}.sidebar{display:none}.content{padding:30px 20px}.top{flex-direction:column}}
 @media(max-width:480px){.stats{grid-template-columns:1fr}}
+#report{display:none}
+#report{font-family:Arial,Helvetica,sans-serif;color:#222;font-size:11px;line-height:1.45}
+#report h1{font-size:20px;margin:0 0 2px}#report .sub{color:#555;margin-bottom:18px}#report h2{font-size:13px;margin:20px 0 6px;padding-bottom:4px;border-bottom:1.5px solid #222;text-transform:uppercase;letter-spacing:.04em}
+#report table{width:100%;border-collapse:collapse;margin:4px 0 6px}#report th,#report td{padding:4px 6px;border-bottom:1px solid #ddd;text-align:left}#report th{font-size:10px;text-transform:uppercase;color:#555;border-bottom:1px solid #888}
+#report .r{text-align:right;white-space:nowrap}#report tr.tot td{font-weight:700;border-top:1.5px solid #222;border-bottom:0}#report .note{color:#555;font-size:10px;margin-top:6px}
+@media print{body.print-report .app,body.print-report #toast{display:none!important}body.print-report #report{display:block}body.print-report{background:#fff}#report thead{display:table-header-group}#report tr{break-inside:avoid}@page{margin:16mm}}
 @media print{.sidebar,.top select,.actions,.form,.no-print,.tl-nav,.tl-sheet,.tl-sheet-bg,.btn{display:none!important}.app{display:block}body{background:white}.content{padding:0}.panel,.stat{break-inside:avoid}.vatrow input{border:0;background:transparent;text-align:right}}
 </style>
 </head>
@@ -117,11 +123,12 @@ select,input{font:inherit;color:var(--ink)}select{padding:11px 15px;border:1px s
 
 <section class="panel">
 <div class="ph">Pour ton comptable</div>
-<div class="note" style="padding-top:16px">Le fichier contient le récapitulatif du trimestre et le détail des paiements du salon, sans noms de clientes. Les écarts de quelques centimes sont possibles entre le détail (arrondi ligne par ligne) et le total.</div>
-<div class="actions"><button id="csv" class="btn" type="button">Télécharger le fichier (Excel)</button><button id="print" class="btn light" type="button">Imprimer / PDF</button></div>
+<div class="note" style="padding-top:16px">Le PDF et le fichier contiennent le récapitulatif du trimestre et le détail des paiements du salon, sans noms de clientes ni estimation personnelle. Les écarts de quelques centimes sont possibles entre le détail (arrondi ligne par ligne) et le total.</div>
+<div class="actions"><button id="csv" class="btn" type="button">Télécharger le fichier (Excel)</button><button id="print" class="btn light" type="button">PDF pour le comptable</button></div>
 </section>
 </main>
 </div>
+<div id="report"></div>
 <div id="toast" class="toast hidden" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -314,14 +321,10 @@ function downloadCsv(){
   L.push([]);L.push(["AUTRES ACTIVITÉS (saisies)"]);L.push(["Activité","Hors TVA","TVA","Total"]);
   oth.forEach(o=>L.push([o.activity,csvNum(o.amount_ht_cents),csvNum(o.vat_cents),csvNum(o.amount_ht_cents+o.vat_cents)]));
   L.push(["Total autres",csvNum(othHt),csvNum(othVat),csvNum(othHt+othVat)]);
-  L.push([]);L.push(["TVA (estimation indicative)"]);
+  L.push([]);L.push(["TVA (estimation indicative, la déclaration reste établie par le comptable)"]);
   L.push(["TVA collectée salon",csvNum(vat)]);L.push(["TVA collectée autres activités",csvNum(othVat)]);
   L.push(["TVA déductible",csvNum(ded)]);L.push(["TVA due",csvNum(vat+othVat-ded)]);
   L.push(["Acomptes versés",csvNum(adv)]);L.push(["Reste à payer",csvNum(vat+othVat-ded-adv)]);
-  {const f=pocketFigures(vat+othVat-ded-adv);
-  L.push([]);L.push(["CE QU'IL TE RESTE (estimation)"]);
-  L.push(["Chiffre d'affaires hors TVA",csvNum(f.ca)]);L.push(["Dépenses hors TVA",csvNum(f.exp)]);L.push(["Cotisations sociales",csvNum(f.soc)]);
-  L.push(["Bénéfice avant impôt",csvNum(f.profit)]);L.push(["Impôt mis de côté ("+String(f.rate).replace(".",",")+" %)",csvNum(f.tax)]);L.push(["En poche",csvNum(f.pocket)]);}
   L.push([]);L.push(["DÉTAIL DES PAIEMENTS DU SALON"]);
   L.push(["Date","Prestation","Moyen","Type","TVA comprise","Hors TVA","TVA"]);
   ps.forEach(p=>{const t=signed(p),h=htFromTtc(t);L.push([dayTimeFmt.format(new Date(p.paid_at)),p.appointments?.service_name_snapshot||"",methodLabels[p.payment_method]||p.payment_method,p.payment_type==="refund"?"Remboursement":"Paiement",csvNum(t),csvNum(h),csvNum(t-h)])});
@@ -329,7 +332,38 @@ function downloadCsv(){
   const blob=new Blob([text],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=`thabslab-trimestre-${Q.y}-T${Q.q}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$("#csv").onclick=downloadCsv;$("#print").onclick=()=>window.print();
+function buildReport(){
+  const Q=current.Q,ps=current.payments,ttc=ps.reduce((a,p)=>a+signed(p),0),ht=htFromTtc(ttc),vat=ttc-ht;
+  const oth=current.others,othHt=oth.reduce((a,o)=>a+o.amount_ht_cents,0),othVat=oth.reduce((a,o)=>a+o.vat_cents,0);
+  const ded=current.vat.deductible_vat_cents||0,adv=current.vat.advances_paid_cents||0;
+  const by={};ps.forEach(p=>by[p.payment_method]=(by[p.payment_method]||0)+signed(p));
+  const m=c=>euro.format(c/100),today=new Intl.DateTimeFormat("fr-BE",{dateStyle:"long"}).format(new Date());
+  const rows=Object.entries(by).map(([k,v])=>`<tr><td>${esc(methodLabels[k]||k)}</td><td class="r">${m(v)}</td><td></td><td></td></tr>`).join("");
+  const othRows=oth.length?oth.map(o=>`<tr><td>${esc(o.activity)}</td><td class="r">${m(o.amount_ht_cents)}</td><td class="r">${m(o.vat_cents)}</td><td class="r">${m(o.amount_ht_cents+o.vat_cents)}</td></tr>`).join("")+`<tr class="tot"><td>Total</td><td class="r">${m(othHt)}</td><td class="r">${m(othVat)}</td><td class="r">${m(othHt+othVat)}</td></tr>`:'<tr><td colspan="4">Aucune recette saisie pour ce trimestre.</td></tr>';
+  const detail=ps.map(p=>{const t=signed(p),h=htFromTtc(t);return `<tr><td>${esc(dayTimeFmt.format(new Date(p.paid_at)))}</td><td>${esc(p.appointments?.service_name_snapshot||"")}</td><td>${esc(methodLabels[p.payment_method]||p.payment_method)}</td><td>${p.payment_type==="refund"?"Remboursement":"Paiement"}</td><td class="r">${m(t)}</td><td class="r">${m(h)}</td><td class="r">${m(t-h)}</td></tr>`}).join("");
+  document.getElementById("report").innerHTML=`
+    <h1>Récapitulatif trimestriel</h1>
+    <div class="sub">Thab's Lab · ${esc(Q.label)} · établi le ${esc(today)}</div>
+    <h2>1. Recettes du salon (TVA 21 %)</h2>
+    <table><thead><tr><th></th><th class="r">TVA comprise</th><th class="r">Hors TVA</th><th class="r">TVA</th></tr></thead><tbody>
+      <tr class="tot"><td>Total des recettes</td><td class="r">${m(ttc)}</td><td class="r">${m(ht)}</td><td class="r">${m(vat)}</td></tr>${rows}</tbody></table>
+    <h2>2. Autres activités</h2>
+    <table><thead><tr><th>Activité</th><th class="r">Hors TVA</th><th class="r">TVA</th><th class="r">Total</th></tr></thead><tbody>${othRows}</tbody></table>
+    <h2>3. TVA du trimestre (estimation)</h2>
+    <table><tbody>
+      <tr><td>TVA collectée — salon</td><td class="r">${m(vat)}</td></tr>
+      <tr><td>TVA collectée — autres activités</td><td class="r">${m(othVat)}</td></tr>
+      <tr><td>TVA déductible</td><td class="r">${m(ded)}</td></tr>
+      <tr><td>TVA due</td><td class="r">${m(vat+othVat-ded)}</td></tr>
+      <tr><td>Acomptes versés</td><td class="r">${m(adv)}</td></tr>
+      <tr class="tot"><td>Solde à payer (ou à récupérer)</td><td class="r">${m(vat+othVat-ded-adv)}</td></tr></tbody></table>
+    <div class="note">Estimation indicative calculée au taux de 21 % ; la déclaration reste établie par le comptable.</div>
+    <h2>4. Détail des paiements du salon</h2>
+    <table><thead><tr><th>Date</th><th>Prestation</th><th>Moyen</th><th>Type</th><th class="r">TVA comprise</th><th class="r">Hors TVA</th><th class="r">TVA</th></tr></thead><tbody>${detail||'<tr><td colspan="7">Aucun paiement sur la période.</td></tr>'}</tbody></table>
+    <div class="note">Montants en euros. Des écarts de quelques centimes sont possibles entre le détail (arrondi ligne par ligne) et les totaux.</div>`;
+}
+function printReport(){buildReport();document.body.classList.add("print-report");const done=()=>{document.body.classList.remove("print-report");window.removeEventListener("afterprint",done)};window.addEventListener("afterprint",done);setTimeout(()=>window.print(),50)}
+$("#csv").onclick=downloadCsv;$("#print").onclick=printReport;
 
 /* ---------- démarrage ---------- */
 function fillQuarters(){
