@@ -615,6 +615,9 @@
   .avis-card .hearts{color:var(--sage-deep); letter-spacing:3px; font-size:.95rem; margin-bottom:10px;}
   .avis-card p{margin:0 0 14px; color:var(--ink); line-height:1.65;}
   .avis-card .who{font-size:.9rem; color:var(--ink-soft);}
+  .avis-card .tag{display:inline-block; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--sage-deep); margin-bottom:8px;}
+  .avis-card .reply{margin:2px 0 14px; padding-left:12px; border-left:2px solid var(--sage-pale); font-size:.9rem; color:var(--ink-soft); font-style:italic;}
+  .avis-score .src{width:100%; font-size:.8rem; color:var(--ink-soft);}
   .avis-note{text-align:center; font-size:.85rem; color:var(--ink-soft); margin:28px auto 0; max-width:560px;}
   .reveal{
     opacity:0;
@@ -862,29 +865,33 @@
       <div class="divider-bloom"><span class="stem-line"></span></div>
     </div>
     <div class="avis-score reveal">
-      <div class="big">5 / 5 <small>· 6 avis</small></div>
+      <div class="big"><span id="avisAvg">5</span> / 5 <small>· <span id="avisCount">6</span> avis</small></div>
       <span class="crit">Propreté <b>5/5</b></span>
       <span class="crit">Qualité du travail <b>5/5</b></span>
       <span class="crit">Savoir-être <b>5/5</b></span>
+      <span class="src">Critères détaillés d'après les avis laissés sur Iara</span>
     </div>
-    <div class="avis-grid reveal">
+    <div class="avis-grid reveal" id="avisGrid">
       <figure class="avis-card" style="margin:0;">
         <div class="hearts" aria-label="5 sur 5">♥ ♥ ♥ ♥ ♥</div>
+        <span class="tag">Avis Iara</span>
         <p>« Poses propres et soignées, Thab a le souci du détail pour faire la pose parfaite à chaque rendez-vous, le tout avec un accueil chaleureux. Je recommande à 100 % ! »</p>
         <figcaption class="who">Sara</figcaption>
       </figure>
       <figure class="avis-card" style="margin:0;">
         <div class="hearts" aria-label="5 sur 5">♥ ♥ ♥ ♥ ♥</div>
+        <span class="tag">Avis Iara</span>
         <p>« Professionnelle, chaleureuse. J'ai passé un agréable moment. Je recommande. ✨ »</p>
         <figcaption class="who">Maéva</figcaption>
       </figure>
       <figure class="avis-card" style="margin:0;">
         <div class="hearts" aria-label="5 sur 5">♥ ♥ ♥ ♥ ♥</div>
+        <span class="tag">Avis Iara</span>
         <p>« J'ai passé un agréable moment 😊 »</p>
         <figcaption class="who">Alisson</figcaption>
       </figure>
     </div>
-    <p class="avis-note">Avis laissés par des clientes sur Iara.</p>
+    <p class="avis-note" id="avisNote">Avis laissés par des clientes sur Iara.</p>
   </div>
 </section>
 
@@ -1061,5 +1068,33 @@
   }
 </script>
 
+<script>
+/* Avis vérifiés : laissés par des clientes après leur rendez-vous, publiés après relecture */
+(function(){
+  var URL_="https://zlmwytycgopowalfrjwf.supabase.co",KEY="sb_publishable_oN_GBtiyokchMsnKNLu-1A_Cz_dtDrG";
+  var STATIC_COUNT=6,STATIC_SUM=30;
+  fetch(URL_+"/rest/v1/rpc/get_public_reviews",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"},body:"{}"})
+  .then(function(r){return r.ok?r.json():[]}).then(function(list){
+    if(!Array.isArray(list)||!list.length)return;
+    var n=list.length,sum=list.reduce(function(t,x){return t+(Number(x.rating)||0)},0);
+    var avg=(STATIC_SUM+sum)/(STATIC_COUNT+n);
+    document.getElementById("avisAvg").textContent=(Math.round(avg*10)/10).toString().replace(".",",");
+    document.getElementById("avisCount").textContent=STATIC_COUNT+n;
+    var grid=document.getElementById("avisGrid"),first=grid.firstChild;
+    list.filter(function(x){return x.comment}).slice(0,6).forEach(function(x){
+      var f=document.createElement("figure");f.className="avis-card";f.style.margin="0";
+      var h=document.createElement("div");h.className="hearts";h.setAttribute("aria-label",x.rating+" sur 5");
+      h.textContent=Array(5).fill(0).map(function(_,i){return i<x.rating?"♥":"♡"}).join(" ");
+      var t=document.createElement("span");t.className="tag";t.textContent="Avis vérifié";
+      var p=document.createElement("p");p.textContent="« "+x.comment+" »";
+      f.appendChild(h);f.appendChild(t);f.appendChild(p);
+      if(x.admin_reply){var r=document.createElement("div");r.className="reply";r.textContent="Réponse de Thab : "+x.admin_reply;f.appendChild(r)}
+      var c=document.createElement("figcaption");c.className="who";c.textContent=x.display_name||"Une cliente";f.appendChild(c);
+      grid.insertBefore(f,first);
+    });
+    document.getElementById("avisNote").textContent="Les avis « vérifiés » sont laissés par des clientes après leur rendez-vous chez moi. Les autres ont été laissés sur Iara.";
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>
