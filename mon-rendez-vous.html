@@ -23,6 +23,8 @@ label.field{display:block;margin-top:15px;font-size:13px;color:var(--soft)}input
 .day-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.daychip{border:1px solid var(--line);border-radius:999px;background:white;padding:9px 14px;font:500 13px Jost;cursor:pointer;color:var(--ink);text-transform:capitalize}.daychip.on{border-color:var(--sage);background:#e3e8d5}
 .slot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.slot{border:1px solid var(--line);border-radius:12px;background:white;padding:10px 8px;font:500 13px Jost;cursor:pointer;color:var(--ink)}.slot.on{border-color:var(--sage);background:#e3e8d5}
 .reschedule-summary{margin-top:15px;padding:14px;background:white;border:1px solid var(--line);border-radius:13px;font-size:14px;line-height:1.7}.secondary-btn{background:transparent;color:var(--sage);border:1px solid rgba(116,128,88,.45)}.reschedule-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:15px}
+.hearts-row{display:flex;gap:4px;margin:14px 0 4px}.heart{background:none;border:0;font-size:36px;line-height:1;color:#d8d2c6;cursor:pointer;padding:2px 3px;transition:.12s}.heart.on{color:var(--sage)}.heart:hover{transform:scale(1.08)}
+.check-row{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:14px;color:var(--soft)}.check-row input{width:auto;margin:0}
 .hidden{display:none!important}.loading{text-align:center;padding:80px 20px;color:var(--soft)}.error{background:#f7e8e8;color:#8a3030;padding:14px;border-radius:12px}
 .savebar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--ink);color:white;border-radius:999px;padding:9px 9px 9px 18px;box-shadow:0 14px 34px -12px rgba(0,0,0,.45);font-size:13px;max-width:calc(100% - 24px)}.savebar .btn{padding:9px 16px}.savebar.err{background:#7d3a3a}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:60;background:var(--ink);color:white;padding:11px 18px;border-radius:999px;font-size:13px;box-shadow:0 14px 34px -12px rgba(0,0,0,.45);max-width:calc(100% - 28px);text-align:center}
@@ -70,7 +72,14 @@ label.field{display:block;margin-top:15px;font-size:13px;color:var(--soft)}input
 <label id="beverageDetailsField" class="field beverage-details hidden">Une petite précision ?<input id="beverageDetails" placeholder="Ex. sans sucre, avec un peu de lait…"></label>
 </section>
 
-<section class="card"><h2>Gérer mon rendez-vous</h2><p class="sub">Un changement ou un imprévu ? Tu peux gérer ton rendez-vous ici.</p>
+<section id="reviewCard" class="card hidden"><h2>Un petit mot sur ton moment ?</h2><p class="sub">C'est tout à fait facultatif. Si l'envie te prend, ton avis m'aide beaucoup. Je le relis avant de le publier sur mon site.</p>
+<div id="hearts" class="hearts-row" role="radiogroup" aria-label="Ta note sur 5"></div>
+<label class="field">Ton commentaire (facultatif)<textarea id="reviewText" maxlength="600" placeholder="Ce que tu as aimé, en quelques mots…"></textarea></label>
+<label class="check-row"><input type="checkbox" id="reviewName" checked> Afficher mon prénom avec l'avis</label>
+<div class="actions"><button id="sendReview" class="btn" type="button" disabled>Envoyer mon avis</button></div>
+<div id="reviewMsg" class="msg hidden"></div></section>
+
+<section id="manageCard" class="card"><h2>Gérer mon rendez-vous</h2><p class="sub">Un changement ou un imprévu ? Tu peux gérer ton rendez-vous ici.</p>
 <div id="rescheduleAllowed" class="reschedule hidden"><strong>Modifier mon rendez-vous</strong><p class="sub">Choisis une autre date et un créneau disponible. Tes inspirations et préférences seront conservées.</p><button id="openReschedule" class="btn secondary-btn" type="button">Modifier mon rendez-vous</button>
  <div id="reschedulePanel" class="reschedule-panel hidden">
   <div id="slotStatus" class="sub">Recherche des créneaux disponibles…</div>
@@ -168,6 +177,11 @@ async function savePrefs(){
   saving=false;
   if(error||!data){console.error(error);dirty=true;showBar("Impossible d'enregistrer pour le moment",{err:true});return}
   if(dirty){savePrefs();return}
+  try{
+    const bev=document.querySelector("#beverageChoices .beverage-choice.on");
+    const parts=[$("#shape").value.trim()&&"forme "+$("#shape").value.trim(),$("#length").value.trim()&&"longueur "+$("#length").value.trim(),bev&&("boisson : "+bev.textContent.trim().replace(/\s+/g," ")),$("#colors").value.trim()&&"couleurs",$("#designNote").value.trim()&&"nail art / inspiration"].filter(Boolean);
+    db.rpc("notify_preferences_saved",{p_token:token,p_summary:parts.join(" · ")}).then(()=>{},()=>{});
+  }catch(e){}
   showBar("C'est enregistré ♡",{btn:false});setTimeout(()=>{if(!dirty&&!saving)$("#saveBar").classList.add("hidden")},2200);
 }
 $("#save").onclick=savePrefs;
@@ -328,12 +342,46 @@ async function init(){
     }
   }
   showOnly("content");
-  if(!terminalStatus)await loadMedia();
+  if(appt.status==="completed"){
+    ["#poseCard","#momentCard","#manageCard","#infoCard","#addCalendarBtn","#saveBar"].forEach(s=>$(s)?.classList.add("hidden"));
+    dirty=false;clearTimeout(saveTimer);
+    const hs=document.querySelector(".hero .sub");if(hs)hs.textContent="Merci d'être passée 🤍";
+    await initReview();
+  }
+  if(!terminalStatus&&appt.status!=="completed")await loadMedia();
   if(!terminalStatus&&new URLSearchParams(location.search).get("calendar")==="1"){
     const u=new URL(location.href);u.searchParams.delete("calendar");history.replaceState(null,"",u.toString());setTimeout(downloadCalendarEvent,250);
   }
 }
 $("#retry").onclick=init;
+
+/* ---------- Avis (rendez-vous terminé) ---------- */
+let reviewRating=0;
+function paintHearts(n){reviewRating=n;document.querySelectorAll("#hearts .heart").forEach((b,i)=>{b.classList.toggle("on",i<n);b.setAttribute("aria-checked",String(i+1===n))});$("#sendReview").disabled=!n}
+function reviewState(text){const m=$("#reviewMsg");m.textContent=text;m.classList.remove("hidden")}
+async function initReview(){
+  const row=$("#hearts");row.innerHTML="";
+  for(let i=1;i<=5;i++){const b=document.createElement("button");b.type="button";b.className="heart";b.textContent="♥";b.setAttribute("role","radio");b.setAttribute("aria-label",i+" sur 5");b.onclick=()=>paintHearts(i);row.appendChild(b)}
+  $("#reviewCard").classList.remove("hidden");
+  try{
+    const {data}=await db.rpc("get_private_review",{p_token:token});
+    const r=Array.isArray(data)?data[0]:data;
+    if(r){
+      paintHearts(r.rating);$("#reviewText").value=r.comment||"";$("#reviewName").checked=!!r.display_name;
+      $("#sendReview").textContent="Modifier mon avis";
+      reviewState(r.status==="approved"?"Merci 🤍 Ton avis est publié sur mon site.":"Merci 🤍 J'ai bien reçu ton avis. Il apparaîtra sur mon site après relecture.");
+    }
+  }catch(e){console.error(e)}
+}
+$("#sendReview").onclick=async()=>{
+  if(!reviewRating)return;
+  const btn=$("#sendReview");btn.disabled=true;
+  const {data,error}=await db.rpc("submit_private_review",{p_token:token,p_rating:reviewRating,p_comment:$("#reviewText").value,p_show_name:$("#reviewName").checked});
+  btn.disabled=false;
+  if(error||!data?.success){console.error(error);reviewState("Oups, je n'ai pas pu enregistrer ton avis. Réessaie dans un instant.");return}
+  btn.textContent="Modifier mon avis";
+  reviewState("Merci 🤍 J'ai bien reçu ton avis. Il apparaîtra sur mon site après relecture.");
+};
 
 /* ---------- Déplacer le rendez-vous : jours disponibles + créneaux ---------- */
 const fmtRDV=v=>new Intl.DateTimeFormat("fr-BE",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:TZ}).format(new Date(v));
