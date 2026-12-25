@@ -23,13 +23,12 @@
 </nav><div class="sidebar-bottom"><div class="admin-label">Espace administrateur</div><button id="logout" class="logout">Se déconnecter</button></div></aside>
 <main class="content"><header class="topbar"><div class="eyebrow">Disponibilités</div><h1>Horaires</h1><div class="subtitle">Tes horaires habituels forment la base. Les exceptions ci-dessous permettent ensuite de fermer, bloquer ou ouvrir une période particulière.</div></header>
 <section class="panel"><div class="panel-head"><div><h2 class="panel-title">Semaine habituelle</h2><div class="panel-help">Tu peux avoir plusieurs plages le même jour.</div></div></div><div id="weekly"><div class="empty">Chargement…</div></div></section>
-<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Temps de battement</h2><div class="panel-help">Pause laissée libre avant et après chaque rendez-vous, pour les réservations en ligne. Tes rdv posés à la main ne sont pas bloqués.</div></div></div><div class="schedule-row" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><select id="buffer-select" style="padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:white"><option value="0">Aucun</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select><span id="buffer-msg" class="panel-help"></span></div><button id="buffer-save" class="primary" type="button">Enregistrer</button></div></section>
 <section class="panel"><div class="panel-head"><div><h2 class="panel-title">Exceptions & périodes spéciales</h2><div class="panel-help">Vacances, fermeture, ouverture exceptionnelle ou blocage.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="add-special-period" class="edit" type="button">+ Période spéciale</button><button id="add-exception" class="primary" type="button">+ Exception ponctuelle</button></div></div><div id="exceptions"><div class="empty">Chargement…</div></div></section>
 </main></div>
 
 <div id="weekly-modal" class="modal-bg"><div class="modal"><div class="modal-head"><div><div class="eyebrow">Horaire habituel</div><h2 id="weekly-title">Lundi</h2></div><button class="close" data-close="weekly-modal">×</button></div><form id="weekly-form"><input id="weekly-day" type="hidden"><div class="form-grid"><div class="field"><label>Début</label><input id="weekly-start" type="time" step="300" required></div><div class="field"><label>Fin</label><input id="weekly-end" type="time" step="300" required></div></div><div class="actions"><button class="secondary" type="button" data-close="weekly-modal">Annuler</button><button class="primary" type="submit">Ajouter cette plage</button></div></form><div id="existing-ranges" style="margin-top:22px"></div></div></div>
 
-<div id="exception-modal" class="modal-bg"><div class="modal"><div class="modal-head"><div><div class="eyebrow">Exception</div><h2>Ajouter une période</h2></div><button class="close" data-close="exception-modal">×</button></div><form id="exception-form"><div class="form-grid">
+<div id="exception-modal" class="modal-bg"><div class="modal"><div class="modal-head"><div><div class="eyebrow">Exception</div><h2 id="ex-title">Ajouter une période</h2></div><button class="close" data-close="exception-modal">×</button></div><form id="exception-form"><div class="form-grid">
 <div class="field full"><label>Nom / raison</label><input id="ex-label" placeholder="Ex. Vacances scolaires"></div>
 <div class="field"><label>Type</label><select id="ex-type"><option value="closed">Fermé</option><option value="available">Ouverture exceptionnelle</option><option value="blocked">Bloqué / indisponible</option></select></div>
 <div class="field"><label>Majoration (%)</label><input id="ex-surcharge" type="number" min="0" step="1" value="0"></div>
@@ -37,6 +36,7 @@
 <div id="ex-date-field" class="field full" style="display:none"><label>Jour</label><input id="ex-date" type="date"></div>
 <div id="ex-start-field" class="field"><label>Début</label><input id="ex-start" type="datetime-local" step="300"></div>
 <div id="ex-end-field" class="field"><label>Fin</label><input id="ex-end" type="datetime-local" step="300"></div>
+<div id="ex-group-field" class="field full" style="display:none"><label class="check" style="display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:white"><input id="ex-group" type="checkbox"> <span id="ex-group-text"></span></label></div>
 </div><div class="actions"><button class="secondary" type="button" data-close="exception-modal">Annuler</button><button class="primary" type="submit">Enregistrer</button></div></form></div></div>
 
 <div id="special-modal" class="modal-bg"><div class="modal"><div class="modal-head"><div><div class="eyebrow">Période spéciale</div><h2>Appliquer des horaires à plusieurs jours</h2></div><button class="close" data-close="special-modal">×</button></div><form id="special-form"><div class="form-grid">
@@ -74,7 +74,37 @@ function openWeekly(day){document.getElementById("weekly-day").value=day;documen
 function renderExisting(day){const r=weekly.filter(x=>x.day_of_week===day&&x.is_active);document.getElementById("existing-ranges").innerHTML=r.length?`<div class="panel-help" style="margin-bottom:8px">Plages actuelles</div>`+r.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line)"><span>${t(x.start_time)} – ${t(x.end_time)}</span><button class="secondary" type="button" data-delete-range="${x.id}">Supprimer</button></div>`).join(""):`<div class="empty" style="padding:10px 0">Aucune plage : ce jour est fermé.</div>`;document.querySelectorAll("[data-delete-range]").forEach(b=>b.onclick=()=>deleteRange(b.dataset.deleteRange,day))}
 async function deleteRange(id,day){if(!confirm("Supprimer cette plage horaire ?"))return;const {error}=await supabaseClient.from("weekly_schedules").delete().eq("id",id);if(error){alert("La plage n’a pas pu être supprimée.");return}await load();renderExisting(day)}
 document.getElementById("weekly-form").onsubmit=async e=>{e.preventDefault();const day=Number(document.getElementById("weekly-day").value),start=document.getElementById("weekly-start").value,end=document.getElementById("weekly-end").value;if(end<=start){alert("L’heure de fin doit être après l’heure de début.");return}const {error}=await supabaseClient.from("weekly_schedules").insert({day_of_week:day,start_time:start,end_time:end,is_active:true});if(error){console.error(error);alert("Impossible d’ajouter cette plage.");return}e.target.reset();await load();renderExisting(day)};
-function renderExceptions(){const now=new Date();const upcoming=exceptions.filter(x=>new Date(x.ends_at)>=now);document.getElementById("exceptions").innerHTML=upcoming.length?upcoming.map(x=>`<div class="exception"><div><div class="exception-name">${esc(x.label||"Sans titre")}</div><div class="exception-meta">${localDateTime(x.starts_at)} → ${localDateTime(x.ends_at)}${Number(x.surcharge_percent)>0?` · +${x.surcharge_percent}%`:""}</div></div><div><span class="badge ${x.exception_type==="available"?"available":""}">${x.exception_type==="closed"?"Fermé":x.exception_type==="available"?"Ouvert exceptionnellement":"Bloqué"}</span></div><button class="edit" data-delete-ex="${x.id}">Supprimer</button></div>`).join(""):'<div class="empty">Aucune exception à venir.</div>';document.querySelectorAll("[data-delete-ex]").forEach(b=>b.onclick=()=>deleteException(b.dataset.deleteEx))}
+function renderExceptions(){const now=new Date();const upcoming=exceptions.filter(x=>new Date(x.ends_at)>=now);document.getElementById("exceptions").innerHTML=upcoming.length?upcoming.map(x=>`<div class="exception"><div><div class="exception-name">${esc(x.label||"Sans titre")}</div><div class="exception-meta">${localDateTime(x.starts_at)} → ${localDateTime(x.ends_at)}${Number(x.surcharge_percent)>0?` · +${x.surcharge_percent}%`:""}</div></div><div><span class="badge ${x.exception_type==="available"?"available":""}">${x.exception_type==="closed"?"Fermé":x.exception_type==="available"?"Ouvert exceptionnellement":"Bloqué"}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="edit" data-edit-ex="${x.id}">Modifier</button><button class="edit" data-delete-ex="${x.id}">Supprimer</button></div></div>`).join(""):'<div class="empty">Aucune exception à venir.</div>';document.querySelectorAll("[data-delete-ex]").forEach(b=>b.onclick=()=>deleteException(b.dataset.deleteEx));document.querySelectorAll("[data-edit-ex]").forEach(b=>b.onclick=()=>editException(b.dataset.editEx))}
+let editingEx=null,editingGroup=[];
+function toLocalInput(v){const d=new Date(v);return `${dateKeyLocal(d)}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
+function isFullDay(x){const a=new Date(x.starts_at),b=new Date(x.ends_at);return a.getHours()===0&&a.getMinutes()===0&&(b-a)===86400000}
+function editException(id){
+  const x=exceptions.find(e=>String(e.id)===String(id));if(!x)return;
+  editingEx=x;
+  document.getElementById("ex-title").textContent="Modifier l’exception";
+  document.getElementById("ex-label").value=x.label||"";
+  document.getElementById("ex-type").value=x.exception_type;
+  document.getElementById("ex-surcharge").value=Number(x.surcharge_percent)||0;
+  const full=isFullDay(x);
+  document.getElementById("ex-full-day").checked=full;
+  syncExceptionFields();
+  document.getElementById("ex-date").value=dateKeyLocal(new Date(x.starts_at));
+  document.getElementById("ex-start").value=toLocalInput(x.starts_at);
+  document.getElementById("ex-end").value=toLocalInput(x.ends_at);
+  const now=new Date();
+  editingGroup=exceptions.filter(o=>o.id!==x.id&&new Date(o.ends_at)>=now&&(o.label||"")===(x.label||"")&&o.exception_type===x.exception_type&&x.label);
+  const gf=document.getElementById("ex-group-field");
+  gf.style.display=editingGroup.length?"block":"none";
+  document.getElementById("ex-group").checked=false;
+  document.getElementById("ex-group-text").textContent=`Appliquer aussi aux ${editingGroup.length} autre${editingGroup.length>1?"s":""} jour${editingGroup.length>1?"s":""} « ${x.label} » (nom, type, majoration et heures)`;
+  document.getElementById("exception-modal").classList.add("open");
+}
+async function overlappingAppointments(startIso,endIso){
+  try{
+    const {data}=await supabaseClient.from("appointments").select("id").in("status",["pending","confirmed"]).lt("starts_at",endIso).gt("ends_at",startIso);
+    return (data||[]).length;
+  }catch(e){return 0}
+}
 async function deleteException(id){if(!confirm("Supprimer cette exception ?"))return;const {error}=await supabaseClient.from("schedule_exceptions").delete().eq("id",id);if(error){alert("Impossible de supprimer cette exception.");return}await load()}
 function isoLocalDayTime(dateKey,time){return new Date(`${dateKey}T${time}:00`).toISOString()}
 function dateKeyLocal(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`}
@@ -83,12 +113,30 @@ document.getElementById("special-form").onsubmit=async e=>{e.preventDefault();co
 function syncExceptionFields(){const full=document.getElementById("ex-full-day").checked;document.getElementById("ex-date-field").style.display=full?"block":"none";document.getElementById("ex-start-field").style.display=full?"none":"block";document.getElementById("ex-end-field").style.display=full?"none":"block"}
 document.getElementById("ex-type").onchange=()=>{if(document.getElementById("ex-type").value==="closed")document.getElementById("ex-full-day").checked=true;syncExceptionFields()};
 document.getElementById("ex-full-day").onchange=syncExceptionFields;
-document.getElementById("add-exception").onclick=()=>{const type=document.getElementById("ex-type");type.value="closed";document.getElementById("ex-full-day").checked=true;syncExceptionFields();document.getElementById("exception-modal").classList.add("open")};
-document.getElementById("exception-form").onsubmit=async e=>{e.preventDefault();const full=document.getElementById("ex-full-day").checked;let start,end;if(full){const day=document.getElementById("ex-date").value;if(!day){alert("Choisis le jour à fermer ou bloquer.");return}const startDate=new Date(`${day}T00:00:00`),endDate=new Date(startDate);endDate.setDate(endDate.getDate()+1);start=startDate.toISOString();end=endDate.toISOString()}else{const sv=document.getElementById("ex-start").value,ev=document.getElementById("ex-end").value;if(!sv||!ev||ev<=sv){alert("Choisis un début et une fin valides.");return}start=new Date(sv).toISOString();end=new Date(ev).toISOString()}const payload={starts_at:start,ends_at:end,exception_type:document.getElementById("ex-type").value,label:document.getElementById("ex-label").value.trim()||null,surcharge_percent:Number(document.getElementById("ex-surcharge").value)||0};const {error}=await supabaseClient.from("schedule_exceptions").insert(payload);if(error){console.error(error);alert("Impossible d’enregistrer cette exception.");return}e.target.reset();document.getElementById("ex-surcharge").value=0;document.getElementById("exception-modal").classList.remove("open");await load()};
+document.getElementById("add-exception").onclick=()=>{editingEx=null;editingGroup=[];document.getElementById("ex-title").textContent="Ajouter une période";document.getElementById("ex-group-field").style.display="none";document.getElementById("exception-form").reset();document.getElementById("ex-surcharge").value=0;const type=document.getElementById("ex-type");type.value="closed";document.getElementById("ex-full-day").checked=true;syncExceptionFields();document.getElementById("exception-modal").classList.add("open")};
+document.getElementById("exception-form").onsubmit=async e=>{e.preventDefault();const full=document.getElementById("ex-full-day").checked;let start,end;if(full){const day=document.getElementById("ex-date").value;if(!day){alert("Choisis le jour à fermer ou bloquer.");return}const startDate=new Date(`${day}T00:00:00`),endDate=new Date(startDate);endDate.setDate(endDate.getDate()+1);start=startDate.toISOString();end=endDate.toISOString()}else{const sv=document.getElementById("ex-start").value,ev=document.getElementById("ex-end").value;if(!sv||!ev||ev<=sv){alert("Choisis un début et une fin valides.");return}start=new Date(sv).toISOString();end=new Date(ev).toISOString()}const payload={starts_at:start,ends_at:end,exception_type:document.getElementById("ex-type").value,label:document.getElementById("ex-label").value.trim()||null,surcharge_percent:Number(document.getElementById("ex-surcharge").value)||0};if(payload.exception_type!=="available"){const n=await overlappingAppointments(start,end);if(n>0&&!confirm(`${n} rendez-vous existe${n>1?"nt":""} déjà sur cette période. Enregistrer quand même ? (les rendez-vous ne sont pas annulés)`))return}
+if(editingEx){
+  const {error:ue}=await supabaseClient.from("schedule_exceptions").update(payload).eq("id",editingEx.id);
+  if(ue){console.error(ue);alert("Impossible de modifier cette exception.");return}
+  if(document.getElementById("ex-group").checked&&editingGroup.length){
+    const startTime=new Date(start),endTime=new Date(end);
+    const sh=`${String(startTime.getHours()).padStart(2,"0")}:${String(startTime.getMinutes()).padStart(2,"0")}`,eh=`${String(endTime.getHours()).padStart(2,"0")}:${String(endTime.getMinutes()).padStart(2,"0")}`;
+    const endIsNextDay=full||dateKeyLocal(endTime)!==dateKeyLocal(startTime);
+    for(const o of editingGroup){
+      const key=dateKeyLocal(new Date(o.starts_at));
+      let ns,ne;
+      if(full){const a=new Date(`${key}T00:00:00`),b=new Date(a);b.setDate(b.getDate()+1);ns=a.toISOString();ne=b.toISOString()}
+      else{ns=isoLocalDayTime(key,sh);const d2=new Date(`${key}T12:00:00`);if(endIsNextDay)d2.setDate(d2.getDate()+1);ne=isoLocalDayTime(dateKeyLocal(d2),eh)}
+      const {error:ge}=await supabaseClient.from("schedule_exceptions").update({starts_at:ns,ends_at:ne,exception_type:payload.exception_type,label:payload.label,surcharge_percent:payload.surcharge_percent}).eq("id",o.id);
+      if(ge){console.error(ge);alert("Une des autres journées n’a pas pu être modifiée.");break}
+    }
+  }
+  editingEx=null;editingGroup=[];
+}else{
+  const {error}=await supabaseClient.from("schedule_exceptions").insert(payload);if(error){console.error(error);alert("Impossible d’enregistrer cette exception.");return}
+}
+e.target.reset();document.getElementById("ex-surcharge").value=0;document.getElementById("exception-modal").classList.remove("open");await load()};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.close).classList.remove("open"));document.querySelectorAll(".modal-bg").forEach(m=>m.onclick=e=>{if(e.target===m)m.classList.remove("open")});
 document.getElementById("logout").onclick=async()=>{await supabaseClient.auth.signOut();location.replace("./")};
-const BUFFER_KEY="appointment_buffer_minutes";
-async function loadBuffer(){const {data,error}=await supabaseClient.from("settings").select("setting_value").eq("setting_key",BUFFER_KEY).maybeSingle();const sel=document.getElementById("buffer-select");if(error){console.error(error);document.getElementById("buffer-msg").textContent="Réglage illisible.";return}const v=data?Number(data.setting_value):0;if(![...sel.options].some(o=>Number(o.value)===v)){const o=document.createElement("option");o.value=v;o.textContent=v+" minutes";sel.appendChild(o)}sel.value=String(v)}
-document.getElementById("buffer-save").onclick=async()=>{const v=Number(document.getElementById("buffer-select").value),msg=document.getElementById("buffer-msg");msg.textContent="Enregistrement…";const {data:ex,error:e1}=await supabaseClient.from("settings").select("setting_key").eq("setting_key",BUFFER_KEY).maybeSingle();if(e1){console.error(e1);msg.textContent="Échec de l’enregistrement.";return}const r=ex?await supabaseClient.from("settings").update({setting_value:v}).eq("setting_key",BUFFER_KEY):await supabaseClient.from("settings").insert({setting_key:BUFFER_KEY,setting_value:v});if(r.error){console.error(r.error);msg.textContent="Échec de l’enregistrement.";return}msg.textContent="Enregistré ✓";setTimeout(()=>{msg.textContent=""},2500)};
-(async()=>{if(await protect()){await load();await loadBuffer()}})();
-</script><script src="./admin-nav.js"></script></body></html> 
+(async()=>{if(await protect())await load()})();
+</script><script src="./admin-nav.js"></script></body></html>
