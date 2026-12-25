@@ -233,6 +233,7 @@
     .late-box .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     .late-box input[type=number] { width:70px; border-radius:8px; border:0; padding:6px; }
     .late-btn { border:0; border-radius:10px; padding:10px 14px; font:inherit; font-size:13px; cursor:pointer; background:#fff; color:var(--ink); text-decoration:none; }
+    .appointment-prefs{position:absolute;left:5px;top:3px;font-size:12px;line-height:1}
     .appointment-nophoto{position:absolute;right:5px;top:3px;font-size:12px;line-height:1;opacity:.9}
     .pose-hint{font-size:12px;color:var(--warn,#9a4b1f);margin:6px 0 0}
     .modal-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:22px; }
@@ -583,6 +584,7 @@
       appointments=data || [];
       chronoReconcile(appointments);
       await refreshPoseFlags();
+      await refreshPrefFlags();
       try{
         const [ex,wk]=await Promise.all([
           supabaseClient.from("schedule_exceptions").select("starts_at,ends_at,exception_type,label").lt("starts_at",end.toISOString()).gt("ends_at",start.toISOString()),
@@ -710,6 +712,7 @@
             <div class="appointment-service">${escapeHtml(a.service_name_snapshot)}</div>
             <div class="appointment-price">${euro.format((a.expected_price_cents||0)/100)}</div>
             ${noPhotoIds.has(a.id)?'<div class="appointment-nophoto" title="Pas de photo de la pose">📷</div>':""}
+            ${prefFlagIds.has(a.id)?'<div class="appointment-prefs" title="Préférences remplies ou modifiées">💅</div>':""}
           </div>`;
         }).join("");
 
@@ -786,6 +789,8 @@
       document.getElementById("month-view").classList.toggle("active",currentView==="month");
       currentView==="month" ? renderMonth() : renderWeek();
       bindCalendarClicks();
+      const nl=document.querySelector('a.primary-button[href^="./nouveau-rdv.html"]');
+      if(nl)nl.setAttribute("href","./nouveau-rdv.html?date="+localKey(currentDate));
     }
 
     function bindCalendarClicks(){
@@ -1011,16 +1016,38 @@
 
     /* ---- Photo de la pose (appointment_media, type « result ») ---- */
     const noPhotoIds=new Set();
-    const POSE_MAX=5,POSE_ALLOWED=["image/jpeg","image/png","image/webp","image/heic","image/heif"];
+    const POSE_REMIND_DAYS=14,POSE_MAX=5,POSE_ALLOWED=["image/jpeg","image/png","image/webp","image/heic","image/heif"];
+    /* ---- Préférences remplies par la cliente (repère 💅 jusqu’à l’ouverture du rendez-vous) ---- */
+    const prefFlagIds=new Set(),PREF_SEEN_KEY="thabs_prefs_seen";
+    const prefSeen=()=>{try{return JSON.parse(localStorage.getItem(PREF_SEEN_KEY)||"{}")}catch(e){return {}}};
+    async function refreshPrefFlags(){
+      prefFlagIds.clear();
+      try{
+        const ids=appointments.filter(x=>x.status==="pending"||x.status==="confirmed").map(x=>x.id);
+        if(!ids.length)return;
+        const {data,error}=await supabaseClient.from("appointment_notifications").select("appointment_id,updated_at").eq("notification_type","admin_preferences").in("appointment_id",ids);
+        if(error)throw error;
+        const seen=prefSeen();
+        (data||[]).forEach(r=>{const t=seen[r.appointment_id];if(!t||new Date(t)<new Date(r.updated_at))prefFlagIds.add(r.appointment_id)});
+      }catch(e){console.warn("Repère préférences : non chargé",e)}
+    }
+    function markPrefSeen(id){
+      if(!prefFlagIds.has(id))return;
+      try{const seen=prefSeen();seen[id]=new Date().toISOString();localStorage.setItem(PREF_SEEN_KEY,JSON.stringify(seen))}catch(e){}
+      prefFlagIds.delete(id);render();
+    }
     async function refreshPoseFlags(){
       noPhotoIds.clear();
       try{
-        const done=appointments.filter(x=>x.status==="completed").map(x=>x.id);
+        const since=Date.now()-POSE_REMIND_DAYS*86400000;
+        const done=appointments.filter(x=>x.status==="completed"&&new Date(x.starts_at).getTime()>=since).map(x=>x.id);
         if(!done.length)return;
         const {data,error}=await supabaseClient.from("appointment_media").select("appointment_id").in("appointment_id",done).eq("media_type","result");
         if(error)throw error;
         const has=new Set((data||[]).map(r=>r.appointment_id));
-        done.forEach(id=>{if(!has.has(id))noPhotoIds.add(id)});
+        let skipped=new Set();
+        try{const {data:sk,error:se}=await supabaseClient.from("appointments").select("id").in("id",done).eq("pose_photo_skipped",true);if(!se)skipped=new Set((sk||[]).map(r=>r.id))}catch(e){}
+        done.forEach(id=>{if(!has.has(id)&&!skipped.has(id))noPhotoIds.add(id)});
       }catch(e){console.warn("Photos de pose : état non chargé",e)}
     }
     function poseBox(a){
@@ -1028,6 +1055,7 @@
       return `<div class="chrono-box" id="pose-box"><div class="chrono-sub" style="margin:0 0 8px;opacity:1;font-weight:600">Photo de la pose</div>
         <div id="pose-thumbs" class="prep-media-empty">Chargement…</div>
         <label class="action-button primary" style="display:inline-block;margin-top:10px;cursor:pointer">📷 Ajouter une photo<input id="pose-file" type="file" accept="image/*" multiple hidden></label>
+        <button id="pose-skip" class="action-button" type="button" style="margin-top:10px;display:none">Pas de photo pour cette pose</button>
         <div id="pose-msg" class="form-message"></div></div>`;
     }
     async function poseToBitmap(file){
@@ -1060,6 +1088,7 @@
       if(!cards.length){
         box.className="prep-media-empty";box.textContent="Pas encore de photo pour cette pose.";
         const m=document.getElementById("pose-msg");if(m&&!m.textContent){m.textContent="Pense à la photo de la pose ✨";m.className="pose-hint"}
+        const sk=document.getElementById("pose-skip");if(sk)sk.style.display="inline-block";
         return 0;
       }
       box.className="prep-media-grid";box.innerHTML=cards.join("");
@@ -1068,6 +1097,12 @@
     }
     async function initPoseBox(a){
       await loadPosePhotos(a);
+      document.getElementById("pose-skip")?.addEventListener("click",async()=>{
+        const msg=document.getElementById("pose-msg");
+        const {error}=await supabaseClient.from("appointments").update({pose_photo_skipped:true}).eq("id",a.id);
+        if(error){console.error(error);msg.className="form-message error-message";msg.textContent="Impossible : le fichier poses-sans-photo.sql a-t-il été exécuté ?";return}
+        noPhotoIds.delete(a.id);render();document.getElementById("pose-skip").style.display="none";msg.className="form-message";msg.textContent="Noté : plus de rappel pour cette pose.";
+      });
       const input=document.getElementById("pose-file");if(!input)return;
       input.addEventListener("change",async()=>{
         const files=[...(input.files||[])];if(!files.length)return;
@@ -1155,6 +1190,7 @@
     }
 
     function openAppointment(a){
+      markPrefSeen(a.id);
       const client=a.clients ? `${a.clients.first_name} ${a.clients.last_name}` : "Cliente";
       const quantity=(a.service_quantity||1)>1 ? ` × ${a.service_quantity}` : "";
       const statusLabel=statusLabels[a.status] || a.status;
