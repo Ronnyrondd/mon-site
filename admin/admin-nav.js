@@ -9,7 +9,7 @@
   var page = (location.pathname.split("/").pop() || "dashboard.html").toLowerCase();
   if (page === "" || page === "index.html") return; // pas sur la page de connexion
 
-  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "trimestre.html", "contenus.html", "croquis.html"];
+  var MORE_PAGES = ["prestations.html", "stock.html", "horaires.html", "finances.html", "trimestre.html", "contenus.html", "avis.html", "croquis.html"];
 
   var icons = {
     today:   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
@@ -60,6 +60,18 @@
       c.href = "./contenus.html"; c.textContent = "Contenus";
       var tri = sideNav3.querySelector('a[href$="trimestre.html"]') || sideNav3.querySelector('a[href$="finances.html"]');
       if (tri && tri.nextSibling) sideNav3.insertBefore(c, tri.nextSibling); else sideNav3.appendChild(c);
+    }
+  } catch (e) {}
+
+  // Ordinateur / tablette : ajoute « Avis » dans le menu latéral (après Contenus)
+  try {
+    var sideNav4 = document.querySelector(".sidebar .nav");
+    if (sideNav4 && !sideNav4.querySelector('a[href$="avis.html"]')) {
+      var av = document.createElement("a");
+      av.className = "nav-item" + (page === "avis.html" ? " active" : "");
+      av.href = "./avis.html"; av.textContent = "Avis";
+      var ct = sideNav4.querySelector('a[href$="contenus.html"]');
+      if (ct && ct.nextSibling) sideNav4.insertBefore(av, ct.nextSibling); else sideNav4.appendChild(av);
     }
   } catch (e) {}
 
@@ -128,7 +140,8 @@
     ["horaires.html", "Horaires"],
     ["finances.html", "Finances"],
     ["trimestre.html", "Mon trimestre"],
-    ["contenus.html", "Contenus"]
+    ["contenus.html", "Contenus"],
+    ["avis.html", "Avis"]
   ];
   sheet.innerHTML = '<div class="tl-grab"></div>' + items.map(function (i) {
     return '<a href="./' + i[0] + '"' + (page === i[0] ? ' class="on"' : "") + ">" + i[1] + "</a>";
@@ -189,4 +202,19 @@
     window.addEventListener("storage", tick);
     tick(); timer = setInterval(tick, 1000);
   })();
+})();
+
+/* Ouvrir l'espace admin = notifications lues : on efface le petit chiffre sur l'icône de l'appli */
+(function(){
+  async function clearNotifs(){
+    try{if(navigator.clearAppBadge)await navigator.clearAppBadge()}catch(e){}
+    try{
+      if("serviceWorker" in navigator){
+        const reg=await navigator.serviceWorker.getRegistration();
+        if(reg&&reg.getNotifications){const list=await reg.getNotifications();list.forEach(n=>n.close())}
+      }
+    }catch(e){}
+  }
+  clearNotifs();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)clearNotifs()});
 })();
