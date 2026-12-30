@@ -494,6 +494,30 @@
             les chevauchements.
           </div>
 
+          <label style="display:flex;align-items:flex-start;gap:10px;margin-top:22px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--rose);cursor:pointer;font-weight:500">
+            <input id="past-mode" type="checkbox" style="width:auto;margin-top:3px">
+            <span>Rendez-vous déjà réalisé (à ajouter pour l'historique et la compta)
+              <span class="hint" style="display:block;margin-top:4px;font-weight:400">Aucun e-mail n'est envoyé à la cliente. Le rendez-vous est enregistré comme terminé, avec le paiement à la date du rendez-vous.</span>
+            </span>
+          </label>
+
+          <div id="past-fields" class="grid hidden" style="margin-top:16px">
+            <div class="field">
+              <label for="past-amount">Montant encaissé (€)</label>
+              <input id="past-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Total calculé">
+            </div>
+            <div class="field">
+              <label for="past-method">Moyen de paiement</label>
+              <select id="past-method">
+                <option value="card">Carte</option>
+                <option value="cash">Espèces</option>
+                <option value="qr">QR</option>
+                <option value="bank_transfer">Virement</option>
+                <option value="other">Autre</option>
+              </select>
+            </div>
+          </div>
+
         </section>
 
 
@@ -611,6 +635,7 @@
   let compatibilities = [];
 
   let newClientMode = false;
+  let pastCount = 0;
 
   const euro = new Intl.NumberFormat("fr-BE", {
     style: "currency",
@@ -1308,6 +1333,9 @@ return selectedOptions.reduce(
       const totals =
         getTotals();
 
+      const notes =
+        document.getElementById("notes").value.trim();
+
       const start =
         new Date(`${date}T${time}:00`);
 
@@ -1316,6 +1344,79 @@ return selectedOptions.reduce(
           start.getTime() +
           totals.duration * 60 * 1000
         );
+
+
+      /*
+        RENDEZ-VOUS DÉJÀ RÉALISÉ : aucun mail, paiement daté du rendez-vous
+      */
+
+      if (document.getElementById("past-mode").checked) {
+
+        if (start.getTime() >= Date.now()) {
+          showMessage("Pour un rendez-vous déjà réalisé, la date doit être dans le passé.");
+          return;
+        }
+
+        const rawAmount = (document.getElementById("past-amount").value || "").trim().replace(",", ".");
+        const amountCents = rawAmount !== ""
+          ? Math.round(Number(rawAmount) * 100)
+          : getFinalPriceCents(totals);
+
+        if (!Number.isFinite(amountCents) || amountCents < 0) {
+          showMessage("Entre un montant valide.");
+          return;
+        }
+
+        const submit = document.getElementById("submit-button");
+        submit.disabled = true;
+
+        const { data: res, error: pastError } = await supabaseClient.rpc("admin_add_past_appointment", {
+          p_client_id: clientId,
+          p_service_id: service.id,
+          p_service_quantity: service.category === "réparation"
+            ? Number(document.getElementById("service-quantity").value)
+            : 1,
+          p_options: selectedOptions.map(o => ({ id: o.id, quantity: o.quantity })),
+          p_starts_at: start.toISOString(),
+          p_amount_cents: amountCents,
+          p_payment_method: document.getElementById("past-method").value,
+          p_note: notes || null
+        });
+
+        submit.disabled = false;
+
+        if (pastError || !res?.success) {
+          console.error(pastError);
+          showMessage(pastError?.message || "Impossible d'ajouter ce rendez-vous.");
+          return;
+        }
+
+        pastCount += 1;
+
+        const sel = document.getElementById("client-select");
+        if (newClientMode) {
+          const opt = document.createElement("option");
+          opt.value = clientId;
+          opt.textContent = `${document.getElementById("first-name").value.trim()} ${document.getElementById("last-name").value.trim()}`;
+          sel.appendChild(opt);
+          ["first-name", "last-name", "email", "phone", "instagram", "birth-date"].forEach(id => document.getElementById(id).value = "");
+          setClientMode(false);
+        }
+
+        sel.value = "";
+        document.getElementById("time").value = "";
+        document.getElementById("past-amount").value = "";
+        document.getElementById("price-override").value = "";
+        document.getElementById("notes").value = "";
+        renderOptions();
+        updateSummary();
+
+        const message = document.getElementById("message");
+        message.style.color = "var(--sage-dark)";
+        message.textContent = `✓ Rendez-vous ajouté (${pastCount} au total). Tu peux saisir le suivant.`;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
 
 
       /*
@@ -1361,10 +1462,6 @@ return selectedOptions.reduce(
       /*
         CRÉATION DU RDV
       */
-
-      const notes =
-        document.getElementById("notes").value.trim();
-
 
       const { data: appointment, error: appointmentError } =
         await supabaseClient
@@ -1485,12 +1582,23 @@ return selectedOptions.reduce(
      ========================================================= */
 
   function showMessage(text) {
-    document.getElementById("message").textContent = text;
+    const m = document.getElementById("message");
+    m.style.color = "";
+    m.textContent = text;
   }
 
   function clearMessage() {
-    document.getElementById("message").textContent = "";
+    const m = document.getElementById("message");
+    m.style.color = "";
+    m.textContent = "";
   }
+
+  document.getElementById("past-mode").addEventListener("change", e => {
+    document.getElementById("past-fields").classList.toggle("hidden", !e.target.checked);
+    document.getElementById("submit-button").textContent =
+      e.target.checked ? "Ajouter ce rendez-vous passé" : "Créer le rendez-vous";
+    clearMessage();
+  });
 
   function escapeHtml(value) {
 
