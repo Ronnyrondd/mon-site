@@ -24,6 +24,7 @@ label.field{display:block;margin-top:15px;font-size:13px;color:var(--soft)}input
 .slot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.slot{border:1px solid var(--line);border-radius:12px;background:white;padding:10px 8px;font:500 13px Jost;cursor:pointer;color:var(--ink)}.slot.on{border-color:var(--sage);background:#e3e8d5}
 .reschedule-summary{margin-top:15px;padding:14px;background:white;border:1px solid var(--line);border-radius:13px;font-size:14px;line-height:1.7}.secondary-btn{background:transparent;color:var(--sage);border:1px solid rgba(116,128,88,.45)}.reschedule-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:15px}
 .hearts-row{display:flex;gap:4px;margin:14px 0 4px}.heart{background:none;border:0;font-size:36px;line-height:1;color:#d8d2c6;cursor:pointer;padding:2px 3px;transition:.12s}.heart.on{color:var(--sage)}.heart:hover{transform:scale(1.08)}
+.pv{padding:14px 18px!important}.pv summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink)}.pv summary::-webkit-details-marker{display:none}.pv summary small{display:block;color:var(--soft);font-size:12px;margin-top:2px}.pv .hearts-row{margin:10px 0 2px}.pv .heart{font-size:30px}.pv-later{background:none;border:0;color:var(--soft);font-size:13px;text-decoration:underline;cursor:pointer;margin-left:12px;padding:0}
 .check-row{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:14px;color:var(--soft)}.check-row input{width:auto;margin:0}
 .hidden{display:none!important}.loading{text-align:center;padding:80px 20px;color:var(--soft)}.error{background:#f7e8e8;color:#8a3030;padding:14px;border-radius:12px}
 .savebar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--ink);color:white;border-radius:999px;padding:9px 9px 9px 18px;box-shadow:0 14px 34px -12px rgba(0,0,0,.45);font-size:13px;max-width:calc(100% - 24px)}.savebar .btn{padding:9px 16px}.savebar.err{background:#7d3a3a}
@@ -37,6 +38,13 @@ label.field{display:block;margin-top:15px;font-size:13px;color:var(--soft)}input
 <div id="netError" class="card hidden"><h2>Petit souci de connexion</h2><p class="sub">Je n'arrive pas à charger ton rendez-vous pour le moment. Vérifie ta connexion puis réessaie.</p><div class="actions" style="justify-content:flex-start"><button id="retry" class="btn" type="button">Réessayer</button></div></div>
 <div id="content" class="hidden">
 <section class="card appt"><div class="eyebrow" style="color:#dce3c9">Mon rendez-vous</div><div id="service" class="big"></div><div id="date"></div><div id="options" class="chips"></div><div id="price" style="margin-top:14px"></div><button id="addCalendarBtn" class="btn calendar-btn" type="button">📅 Ajouter à mon agenda</button></section>
+
+<details id="prevReview" class="card pv hidden"><summary><span style="font-size:20px">🤍</span><span>Comment s'est passé ton dernier rendez-vous ?<small id="pvSub"></small></span></summary>
+<div id="pvHearts" class="hearts-row" role="radiogroup" aria-label="Ta note sur 5"></div>
+<label class="field">Ton commentaire (facultatif)<textarea id="pvText" maxlength="600" placeholder="Ce que tu as aimé, en quelques mots…"></textarea></label>
+<label class="check-row"><input type="checkbox" id="pvName" checked> Afficher mon prénom avec l'avis</label>
+<div class="actions" style="align-items:center"><button id="pvSend" class="btn" type="button" disabled>Envoyer mon avis</button><button id="pvLater" class="pv-later" type="button">Pas maintenant</button></div>
+<div id="pvMsg" class="msg hidden"></div></details>
 
 <details id="infoCard" class="card info-card hidden"><summary>ℹ️ Infos pratiques</summary><ul id="infoList" class="info-list"></ul></details>
 
@@ -78,6 +86,9 @@ label.field{display:block;margin-top:15px;font-size:13px;color:var(--soft)}input
 <label class="check-row"><input type="checkbox" id="reviewName" checked> Afficher mon prénom avec l'avis</label>
 <div class="actions"><button id="sendReview" class="btn" type="button" disabled>Envoyer mon avis</button></div>
 <div id="reviewMsg" class="msg hidden"></div></section>
+
+<section id="rebookCard" class="card hidden"><h2>Ton prochain rendez-vous ?</h2><p id="rebookText" class="sub"></p>
+<div class="actions" style="justify-content:flex-start"><a id="rebookBtn" class="btn" href="reservation.html" style="text-decoration:none;display:inline-block">Reprendre rendez-vous</a></div></section>
 
 <section id="manageCard" class="card"><h2>Gérer mon rendez-vous</h2><p class="sub">Un changement ou un imprévu ? Tu peux gérer ton rendez-vous ici.</p>
 <div id="rescheduleAllowed" class="reschedule hidden"><strong>Modifier mon rendez-vous</strong><p class="sub">Choisis une autre date et un créneau disponible. Tes inspirations et préférences seront conservées.</p><button id="openReschedule" class="btn secondary-btn" type="button">Modifier mon rendez-vous</button>
@@ -342,11 +353,13 @@ async function init(){
     }
   }
   showOnly("content");
+  if(!terminalStatus&&appt.status!=="completed")initPrevReview();
   if(appt.status==="completed"){
     ["#poseCard","#momentCard","#manageCard","#infoCard","#addCalendarBtn","#saveBar"].forEach(s=>$(s)?.classList.add("hidden"));
     dirty=false;clearTimeout(saveTimer);
     const hs=document.querySelector(".hero .sub");if(hs)hs.textContent="Merci d'être passée 🤍";
     await initReview();
+    initRebook();
   }
   if(!terminalStatus&&appt.status!=="completed")await loadMedia();
   if(!terminalStatus&&new URLSearchParams(location.search).get("calendar")==="1"){
@@ -354,6 +367,23 @@ async function init(){
   }
 }
 $("#retry").onclick=init;
+
+/* ---------- Reprendre rendez-vous ---------- */
+async function initRebook(){
+  try{
+    const {data,error}=await db.rpc("get_rebooking_info",{p_token:token});
+    if(error||!data||!data.service_id)return;
+    const w=Math.round((data.typical_days||21)/7);
+    const d=new Date(data.suggested_date+"T12:00:00");
+    const when=new Intl.DateTimeFormat("fr-BE",{weekday:"long",day:"numeric",month:"long",timeZone:TZ}).format(d);
+    $("#rebookText").textContent=`Pour garder de beaux ongles, on se revoit généralement toutes les ${w} semaines environ. Je te propose de retrouver ta prestation et de regarder les disponibilités à partir du ${when}.`;
+    const q=new URLSearchParams({service:data.service_id,from:data.suggested_date});
+    if(data.service_quantity>1)q.set("qty",data.service_quantity);
+    const o=(data.options||[]).map(x=>x.id+":"+x.quantity).join(",");if(o)q.set("options",o);
+    $("#rebookBtn").href="reservation.html?"+q.toString();
+    $("#rebookCard").classList.remove("hidden");
+  }catch(e){console.error(e)}
+}
 
 /* ---------- Avis (rendez-vous terminé) ---------- */
 let reviewRating=0;
@@ -381,6 +411,36 @@ $("#sendReview").onclick=async()=>{
   if(error||!data?.success){console.error(error);reviewState("Oups, je n'ai pas pu enregistrer ton avis. Réessaie dans un instant.");return}
   btn.textContent="Modifier mon avis";
   reviewState("Merci 🤍 J'ai bien reçu ton avis. Il apparaîtra sur mon site après relecture.");
+};
+
+/* ---------- Avis sur le rendez-vous précédent (ligne discrète) ---------- */
+let pvRating=0,pvRef="";
+function pvPaint(n){pvRating=n;document.querySelectorAll("#pvHearts .heart").forEach((b,i)=>{b.classList.toggle("on",i<n);b.setAttribute("aria-checked",String(i+1===n))});$("#pvSend").disabled=!n}
+async function initPrevReview(){
+  try{
+    const {data,error}=await db.rpc("get_previous_review_target",{p_token:token});
+    const r=Array.isArray(data)?data[0]:data;
+    if(error||!r||!r.ref)return;
+    pvRef=r.ref;
+    try{if(localStorage.getItem("thabs_pv_"+pvRef))return}catch(e){}
+    const d=new Intl.DateTimeFormat("fr-BE",{day:"numeric",month:"long",timeZone:TZ}).format(new Date(r.starts_at));
+    $("#pvSub").textContent=`${r.service} · ${d} · 1 minute, facultatif`;
+    const row=$("#pvHearts");row.innerHTML="";
+    for(let i=1;i<=5;i++){const b=document.createElement("button");b.type="button";b.className="heart";b.textContent="♥";b.setAttribute("role","radio");b.setAttribute("aria-label",i+" sur 5");b.onclick=()=>pvPaint(i);row.appendChild(b)}
+    $("#prevReview").classList.remove("hidden");
+  }catch(e){console.error(e)}
+}
+$("#pvLater").onclick=()=>{try{localStorage.setItem("thabs_pv_"+pvRef,"1")}catch(e){}$("#prevReview").classList.add("hidden")};
+$("#pvSend").onclick=async()=>{
+  if(!pvRating)return;
+  const btn=$("#pvSend");btn.disabled=true;
+  const {data,error}=await db.rpc("submit_previous_review",{p_token:token,p_rating:pvRating,p_comment:$("#pvText").value,p_show_name:$("#pvName").checked});
+  const m=$("#pvMsg");m.classList.remove("hidden");
+  if(error||!data?.success){console.error(error);btn.disabled=false;m.textContent="Oups, je n'ai pas pu enregistrer ton avis. Réessaie dans un instant.";return}
+  try{localStorage.setItem("thabs_pv_"+pvRef,"1")}catch(e){}
+  m.textContent="Merci 🤍 J'ai bien reçu ton avis. Il apparaîtra sur mon site après relecture.";
+  btn.classList.add("hidden");$("#pvLater").classList.add("hidden");
+  setTimeout(()=>$("#prevReview").classList.add("hidden"),4500);
 };
 
 /* ---------- Déplacer le rendez-vous : jours disponibles + créneaux ---------- */
