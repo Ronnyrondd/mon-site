@@ -523,6 +523,38 @@ p_early_performance_requested:
   }catch(e){}
 })();
 
-loadServices();
+/* Reprendre rendez-vous : ?service=ID&options=ID:QTE,...&qty=N&from=AAAA-MM-JJ (lien depuis « Mon rendez-vous ») */
+async function applyPrefill(){
+  try{
+    const q=new URLSearchParams(location.search),sid=q.get("service");
+    if(!sid||!/^[0-9a-f-]{8,40}$/i.test(sid))return;
+    const {data:list}=await db.rpc("get_public_services");
+    const idx=(list||[]).findIndex(s=>String(s.id)===sid);if(idx<0)return;
+    const btn=document.querySelectorAll("#services .choice")[idx];if(!btn)return;
+    await selectService(list[idx],btn);
+    const qty=Math.max(1,Math.min(5,parseInt(q.get("qty")||"1",10)||1));
+    if(qty>1&&state.service.category==="réparation"){for(let i=1;i<qty;i++)document.querySelector("#qplus")?.click()}
+    const {data:opts}=await db.rpc("get_public_service_options",{p_service_id:list[idx].id});
+    (q.get("options")||"").split(",").filter(Boolean).forEach(pair=>{
+      const [oid,oq]=pair.split(":"),o=(opts||[]).find(x=>String(x.id)===oid);if(!o)return;
+      const row=[...document.querySelectorAll("#options .optionRow")].find(r=>r.querySelector("strong")?.textContent===o.name);if(!row)return;
+      const radio=row.querySelector('input[type="radio"]');
+      if(radio){radio.click();return}
+      const plus=row.querySelectorAll("button")[1];for(let i=0;i<Math.min(5,parseInt(oq,10)||1);i++)plus?.click();
+    });
+    const from=q.get("from");
+    if(/^\d{4}-\d{2}-\d{2}$/.test(from)){
+      const d=dateFromKey(from<minDate?minDate:from);
+      if(localDate(d)<=maxDate){
+        state.calendarMonth=new Date(d.getFullYear(),d.getMonth(),1);state.selectedDate=null;
+        await refreshCalendar();
+        const key=Object.keys(state.dayInfo).sort().find(k=>k>=from&&k>=minDate&&state.dayInfo[k].open&&state.dayInfo[k].slots.length);
+        if(key)selectCalendarDay(key);
+      }
+    }
+    document.querySelector("#optionsPanel")?.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){console.error(e)}
+}
+loadServices().then(applyPrefill);
 </script>
 </body></html>
